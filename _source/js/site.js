@@ -340,25 +340,4 @@
     const subject = `${fd.get('topic')} · from ${fd.get('name')}`;
     location.href = `mailto:${f.dataset.mailto}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${fd.get('message')}\n\n${fd.get('name')}`)}`;
   }));
-
-  /* ---- hero layout options (preview only). The inline script in the hero applies a saved or ?hero= choice before paint */
-  const hsw = $('[data-hsw]');
-  if (hsw) {
-    const curHero = () => root.getAttribute('data-hero-layout') || 'a';
-    const syncHero = () => { const h = curHero(); $$('[data-hsw-set]', hsw).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hswSet === h))); };
-    $$('[data-hsw-set]', hsw).forEach((b) => b.addEventListener('click', () => {
-      const h = b.dataset.hswSet;
-      if (h === 'a') root.removeAttribute('data-hero-layout'); else root.setAttribute('data-hero-layout', h);
-      try { localStorage.setItem('vd-hero', h); } catch (e) { /* private mode */ }
-      syncHero(); heroGo(); window.dispatchEvent(new Event('scroll'));
-    }));
-    const hbtn = $('[data-hsw-btn]', hsw), hpanel = $('.hsw__p', hsw);
-    const showHsw = (on) => { hpanel.hidden = !on; hbtn.setAttribute('aria-expanded', String(on)); };
-    hbtn.addEventListener('click', () => showHsw(hpanel.hidden));
-    d.addEventListener('click', (e) => { if (!hpanel.hidden && !e.target.closest('[data-hsw]')) showHsw(false); });
-    d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !hpanel.hidden) { showHsw(false); hbtn.focus(); } });
-    // it only changes the hero, so it steps aside once the hero has scrolled away
-    if (hero && 'IntersectionObserver' in window) new IntersectionObserver(([e]) => { hsw.classList.toggle('is-away', !e.isIntersecting); if (!e.isIntersecting) showHsw(false); }).observe(hero);
-    syncHero();
-  }
 })();

@@ -199,7 +199,9 @@ main:focus { outline: none; }
 .hero__media { position: absolute; inset: -6% 0; z-index: -4; background: #07130B url(../img/hero-poster.jpg) center/cover no-repeat; }
 .hero__media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 46, 20, .55), rgba(5, 14, 8, .3)); mix-blend-mode: multiply; }
 .hero__video { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.8) contrast(1.08); }
-.hero__shade { position: absolute; inset: 0; z-index: -3; background: linear-gradient(180deg, rgba(5, 14, 8, .6) 0%, rgba(5, 14, 8, .12) 30%, rgba(5, 14, 8, .7) 68%, var(--ink) 100%), radial-gradient(70% 60% at 15% 85%, rgba(5, 14, 8, .85), transparent 70%); }
+/* the first layer is the scrim behind the headline: darkest at the left edge and still heavy past the end of the
+   headline, clear by 86% across so the video still reads on the right */
+.hero__shade { position: absolute; inset: 0; z-index: -3; background: linear-gradient(90deg, rgba(5, 14, 8, .94) 0%, rgba(5, 14, 8, .88) 24%, rgba(5, 14, 8, .72) 44%, rgba(5, 14, 8, .42) 60%, rgba(5, 14, 8, .14) 74%, rgba(5, 14, 8, 0) 86%), linear-gradient(180deg, rgba(5, 14, 8, .6) 0%, rgba(5, 14, 8, .12) 30%, rgba(5, 14, 8, .7) 68%, var(--ink) 100%), radial-gradient(70% 60% at 15% 85%, rgba(5, 14, 8, .85), transparent 70%); }
 .hero__beams { position: absolute; inset: 0; z-index: -2; pointer-events: none; mix-blend-mode: screen; }
 .hero__beams i { position: absolute; top: -30%; width: 34vw; height: 125%; background: linear-gradient(180deg, rgba(255, 222, 120, .3), rgba(255, 204, 0, .06) 55%, transparent 78%); filter: blur(26px); transform-origin: 50% 0; animation: sway 10s ease-in-out infinite alternate; }
 .hero__beams i:nth-child(1) { left: -8%; rotate: -28deg; }
@@ -231,40 +233,10 @@ main:focus { outline: none; }
 .hero__pause { position: absolute; z-index: 2; pointer-events: auto; right: var(--gut); top: calc(var(--hdr) + 18px); display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(5, 14, 8, .55); color: var(--bone); box-shadow: inset 0 0 0 1px var(--line-2); cursor: pointer; backdrop-filter: blur(8px); }
 .hero__pause .ic { width: 18px; height: 18px; }
 .hero__pause[aria-pressed="true"] .is-pause, .hero__pause[aria-pressed="false"] .is-play { display: none; }
-/* the screen holds the video and its pause control; in layout A it covers the whole hero */
+/* the media layer holds the video and its pause control and covers the whole hero */
 .hero__screen { position: absolute; inset: 0; pointer-events: none; }
 /* .wrap's auto side margins stop a flex item from stretching, so the grid needs its width set */
 .hero__grid { width: 100%; }
-/* ---------- hero layout options (preview). A is the default; html[data-hero-layout] switches the home hero */
-html[data-hero-layout] .hero { justify-content: center; padding-bottom: clamp(26px, 3.4vw, 44px); background: radial-gradient(110% 70% at 50% 108%, rgba(31, 140, 41, .2), transparent 62%), repeating-linear-gradient(90deg, rgba(252, 250, 246, .016) 0 72px, transparent 72px 144px), var(--ink); }
-html[data-hero-layout] .hero__shade { display: none; }
-html[data-hero-layout] .hero__screen { position: relative; inset: auto; overflow: hidden; isolation: isolate; pointer-events: auto; border-radius: 24px; box-shadow: 0 0 0 1px rgba(255, 204, 0, .42), 0 0 0 8px rgba(4, 11, 6, .94), 0 0 0 9px rgba(255, 204, 0, .16), 0 50px 90px -40px rgba(0, 0, 0, .95), 0 0 150px -30px rgba(255, 204, 0, .22); }
-html[data-hero-layout] .hero__screen::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(118deg, rgba(255, 255, 255, .08), transparent 36%), repeating-linear-gradient(0deg, rgba(0, 0, 0, .14) 0 1px, transparent 1px 3px); }
-html[data-hero-layout] .hero__pause { top: 14px; right: 14px; }
-/* the video moves with the parallax inside the frame: C's screen sits low and short, so it needs more bleed than 6% */
-html[data-hero-layout] .hero__screen { background: #07130B; }
-html[data-hero-layout="c"] .hero__media { inset: -12% 0; }
-html[data-hero-layout] .hero__in, html[data-hero-layout] .board-wrap { padding-bottom: 0; }
-html[data-hero-layout] .hero.is-anim .hero__screen { animation: rise 1s .3s var(--pop) both; }
-html[data-hero-layout="b"] .hero__grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "screen" "copy" "board"; gap: clamp(22px, 3vw, 34px); }
-html[data-hero-layout="b"] .hero__screen { grid-area: screen; aspect-ratio: 4 / 3; }
-html[data-hero-layout="b"] .hero__in { grid-area: copy; }
-html[data-hero-layout="b"] .board-wrap { grid-area: board; }
-html[data-hero-layout="c"] .hero__grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "screen" "board"; gap: clamp(22px, 3vw, 30px); }
-html[data-hero-layout="c"] .hero__in { grid-area: copy; text-align: center; }
-html[data-hero-layout="c"] .hero__kick { justify-content: center; }
-html[data-hero-layout="c"] .hero__display, html[data-hero-layout="c"] .hero__line { margin-inline: auto; }
-html[data-hero-layout="c"] .hero__in .ctas { justify-content: center; }
-html[data-hero-layout="c"] .hero__screen { grid-area: screen; aspect-ratio: 16 / 10; }
-html[data-hero-layout="c"] .board-wrap { grid-area: board; }
-@media (min-width: 901px) {
-  html[data-hero-layout="b"] .hero__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); grid-template-areas: "copy screen" "board board"; column-gap: clamp(32px, 4.4vw, 72px); align-items: center; }
-  html[data-hero-layout="b"] .hero__screen { aspect-ratio: auto; height: clamp(380px, 58vh, 600px); }
-  html[data-hero-layout="b"] .hero__display { font-size: clamp(3.4rem, 7.4vw, 6.9rem); }
-  html[data-hero-layout="c"] .hero__display { max-width: none; font-size: clamp(3rem, 7vw, 6.6rem); text-wrap: balance; }
-  html[data-hero-layout="c"] .hero__screen { aspect-ratio: auto; height: clamp(250px, 34vh, 420px); }
-  html[data-hero-layout="c"] .board-wrap { justify-self: center; width: min(100%, 980px); margin-top: calc(-1 * clamp(52px, 5vw, 66px)); position: relative; z-index: 2; }
-}
 
 .marq { position: relative; overflow: hidden; padding: 20px 0; border-block: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(255, 204, 0, .36) 25%, rgba(255, 204, 0, .36) 75%, transparent) 1; background: linear-gradient(90deg, var(--ink), #0B2413 50%, var(--ink)); }
 .marq__track { display: flex; width: max-content; animation: marq 46s linear infinite; }
@@ -828,6 +800,8 @@ html[data-hero-layout="c"] .board-wrap { grid-area: board; }
   .hero__display, .phero__h1 { margin-inline: auto; }
   .hero__display { font-size: clamp(3.4rem, 17vw, 5rem); }
   .hero__line { margin-inline: auto; }
+  /* the headline is centred here, so the scrim darkens evenly behind the text block instead of from the left */
+  .hero__shade { background: linear-gradient(180deg, rgba(5, 14, 8, .55) 0%, rgba(5, 14, 8, .22) 14%, rgba(5, 14, 8, .62) 30%, rgba(5, 14, 8, .74) 52%, rgba(5, 14, 8, .84) 76%, var(--ink) 100%); }
   .phero__v { width: 70vw; height: 70vw; right: -16vw; }
   .rule, .step { grid-template-columns: 1fr; justify-items: center; }
   .quote { text-align: left; }
@@ -897,17 +871,3 @@ html[data-hero-layout="c"] .board-wrap { grid-area: board; }
 
 /* phone: category cards keep long names (CONCENTRATES) inside the column */
 @media (max-width: 640px) { .catcard { gap: 12px; padding: 14px 14px 14px 12px; } .catcard__med { width: 64px; height: 64px; } .catcard__txt b { overflow-wrap: break-word; } }
-/* ---------- hero layout switcher (preview only, home page) */
-.hsw { position: fixed; left: 14px; bottom: calc(var(--bottom-stack, 0px) + 14px); z-index: 46; transition: bottom .45s var(--ease), opacity .3s, visibility .3s, translate .3s; }
-.hsw.is-away { opacity: 0; visibility: hidden; translate: 0 10px; }
-.hsw__btn { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(6, 17, 10, .92); color: var(--gold); box-shadow: inset 0 0 0 1px rgba(255, 204, 0, .45), 0 14px 30px -10px rgba(0, 0, 0, .8); cursor: pointer; transition: background .2s, color .2s; }
-.hsw__btn:hover, .hsw__btn[aria-expanded="true"] { background: var(--gold); color: var(--ink); }
-.hsw__p { position: absolute; left: 0; bottom: 56px; width: min(320px, calc(100vw - 28px)); padding: 14px; border-radius: 18px; background: rgba(6, 17, 10, .97); box-shadow: inset 0 0 0 1px var(--line-2), 0 30px 60px -20px rgba(0, 0, 0, .9); }
-.hsw__h { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 4px 4px; font: 700 .7rem/1 var(--f-s); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
-.hsw__h small { color: var(--dim); font-size: .62rem; letter-spacing: .1em; }
-.hsw__o { display: grid; gap: 5px; width: 100%; margin-top: 8px; padding: 11px 12px; border: 0; border-radius: 12px; background: rgba(252, 250, 246, .04); color: var(--bone); font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
-.hsw__o b { font-weight: 900; font-stretch: 36%; text-transform: uppercase; font-size: 1.45rem; line-height: .95; }
-.hsw__o small { color: var(--mute); font-size: .76rem; line-height: 1.35; }
-.hsw__o:hover { box-shadow: inset 0 0 0 1px var(--gold); }
-.hsw__o[aria-pressed="true"] { background: rgba(255, 204, 0, .08); box-shadow: inset 0 0 0 2px var(--gold); }
-.is-locked .hsw { display: none; }
