@@ -10,13 +10,24 @@ Bronx championship culture meets a premium after-hours lounge. The site reads li
 - **Platform:** WordPress/Elementor removed. Static HTML, one CSS file and one JS file with zero dependencies (`assets/css/site.css`, `assets/js/site.js`).
 - **Logo:** Victory's own logo file, unaltered, in the header, age gate, drawer and footer.
 - **Palette (measured):** sampled from the logo (greens #49B72F, #56B032, deep #1F8C29, lime #9DC236, gold #FDD420, orange #FB830F) and the live Elementor kit (#1CA022, #FFCC00, #875921, #3F3B3C, #222222). Roles: primary green #1CA022 (lit #3FCB4A), secondary gold #FFCC00, dark base #050E08, light #FCFAF6. Orange #FB830F is the single extra accent, used only for deals.
-- **Type:** the Elementor kit uses Roboto and Roboto Slab, so the site keeps that family. Roboto Flex at its condensed widths and heaviest weights gives the athletic display face, and Roboto Slab carries the jersey numerals and labels. Both are self-hosted.
+- **Type (option A, the default):** the Elementor kit uses Roboto and Roboto Slab, so the site keeps that family. Roboto Flex at its condensed widths and heaviest weights gives the athletic display face, and Roboto Slab carries the jersey numerals and labels. Both are self-hosted.
+- **Two more type options:** the site can be switched between three type systems.
+  - **A · Brand Flex:** Roboto Flex + Roboto Slab, the default.
+  - **B · Fast Break:** Sofia Sans, with black italic extra-condensed headlines, condensed labels and a text cut for reading.
+  - **C · Pinstripe:** Alumni Sans headlines, Alumni Sans Pinstripe numerals (a nod to Bronx baseball) and Instrument Sans for text.
+
+  Each option was size-matched to A using measured cap heights, so headlines keep the same size and line breaks. A page only downloads the fonts of the option in use. Switch with the Aa button at the bottom left, or with a link: `?font=b` or `?font=c` (use `?font=a` to go back). The choice persists across pages in that browser. `/type-options/` shows all three side by side. Every font is a free Google Font under the SIL Open Font License.
 - **Hero video:** Victory's existing hero video, re-encoded to 10.2 MB (desktop) and 4.4 MB (mobile). It has a pause control, does not play under reduced motion or Data Saver, and pauses off screen.
 - **Imagery:** 7 Freepik stock photos (night courts, floodlights, friends out at night) color-graded in Magnific to one look: warm, high contrast, deep shadows, glowing highlights, light grain. One image, the empty rain-soaked court, is AI-generated; it is labelled in its alt text, a `data-ai` attribute and the footer. The logo, category medallions and every product photo are Victory's own.
 - **Shopping flow:** every category and "shop now" button opens a page on this site that lists real products. There are 10 category menus, indica/sativa/hybrid menus, 71 brand pages and 280 product pages, each with its photo, price, size and potency as listed on Victory's live menu. The type chips, brand filter, search and sort all run on the page and keep their state in the URL. "Add" and "Add to cart on the live menu" open that exact product on `shop.victorydispensaryny.com`, where the cart and checkout live. Topicals, which the live site linked to an empty collection, now lists the topical products the menu actually carries.
 - **Copy:** all source copy is carried over word for word. The live pages end in widgets (category list, product cards with old prices, rewards box) that were part of the captured text. Those are rebuilt as real modules, and the home page's "why choose Victory" block has its own section. Em dashes in captured copy (including one in the footer health warning) became spaced en dashes. Only the punctuation changed.
 - **Kept URLs:** `/`, `/about-us/`, `/daily-deals/`, `/events/`, `/education/`, `/cbd-for-stress/`, `/terpene-profile/`, `/understanding-cannabinoids/`, `/privacy-policy/`, `/terms-of-service/`.
 - **Sticky pickup bar:** appears after the hero, showing the store, live open/closed status, Shop now, Call and Directions. It hides over the footer, while typing, and while the menu or age gate is open. The visitor can dismiss it for the session.
+- **Section transitions:**
+  - The gold deals band and the green rewards band have smooth curved edges with a thin light rim, and their colour spills softly onto the dark background above and below.
+  - The edges settle into their curve as they scroll into view. This happens in browsers that support scroll-driven animation, and not under reduced motion.
+  - Hairline dividers fade out at their ends.
+  - The footer and the page heroes blend into the background with no hard line.
 - **UX and motion:** a 21+ splash gate with a drawn logo ring, live open/closed status in New York time, mega menus, a mobile drawer, scroll reveals, a pointer spotlight and card tilt, scoreboard count-ups, parallax depth and marquee rails. Moving items pause on hover and focus, and everything settles under `prefers-reduced-motion`. On phones text is centred, every CTA is full width, and two or more CTAs stack.
 
 ## Information architecture
@@ -29,6 +40,7 @@ The new structure follows patterns common to leading cannabis retail and lifesty
 | Learn | `/education/` (kept) and its three articles (kept), `/strain-guide/`, `/product-guide/`, `/ny-cannabis-rules/`, `/first-visit/`, `/faq/` (36 answers collected from Victory's own FAQ sections) |
 | Visit | `/visit/`, `/pickup-delivery/`, `/areas/` with Throgs Neck, Castle Hill, Parkchester, Soundview, Pelham Parkway, City Island and Westchester |
 | Victory | `/about-us/` (kept), `/events/` (kept), `/community/`, `/partner-with-us/`, `/contact/`, `/sitemap/` |
+| Preview | `/type-options/` (the three type systems side by side) |
 
 `/loyalty/`, from an earlier preview, now forwards to `/rewards/`.
 
@@ -49,4 +61,4 @@ The new structure follows patterns common to leading cannabis retail and lifesty
 These need content only Victory holds: careers, press, customer reviews, an accessibility statement and delivery ordering.
 
 ## Build
-`node src/build.mjs` writes `dist/` (397 pages including 404). `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.
+`node src/build.mjs` writes `dist/` (398 pages including the 404). `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.
