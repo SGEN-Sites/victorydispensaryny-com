@@ -197,11 +197,13 @@ main:focus { outline: none; }
 .hero, .phero { margin-top: calc(-1 * var(--hdr)); }
 .hero { position: relative; isolation: isolate; overflow: hidden; min-height: min(100svh, 960px); padding-top: calc(var(--hdr) + 40px); display: flex; flex-direction: column; justify-content: flex-end; }
 .hero__media { position: absolute; inset: -6% 0; z-index: -4; background: #07130B url(../img/hero-poster.jpg) center/cover no-repeat; }
-.hero__media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 46, 20, .55), rgba(5, 14, 8, .3)); mix-blend-mode: multiply; }
+/* the green multiply that grades the video eases off toward the right, so the footage reads behind the trophy */
+.hero__media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 46, 20, .55) 0%, rgba(10, 46, 20, .45) 45%, rgba(10, 46, 20, .2) 100%); mix-blend-mode: multiply; }
 .hero__video { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.8) contrast(1.08); }
 /* the first layer is the scrim behind the headline: darkest at the left edge and still heavy past the end of the
-   headline, clear by 86% across so the video still reads on the right */
-.hero__shade { position: absolute; inset: 0; z-index: -3; background: linear-gradient(90deg, rgba(5, 14, 8, .94) 0%, rgba(5, 14, 8, .88) 24%, rgba(5, 14, 8, .72) 44%, rgba(5, 14, 8, .42) 60%, rgba(5, 14, 8, .14) 74%, rgba(5, 14, 8, 0) 86%), linear-gradient(180deg, rgba(5, 14, 8, .6) 0%, rgba(5, 14, 8, .12) 30%, rgba(5, 14, 8, .7) 68%, var(--ink) 100%), radial-gradient(70% 60% at 15% 85%, rgba(5, 14, 8, .85), transparent 70%); }
+   headline, clear by 86% across so the video still reads on the right; the second layer darkens only the top strip
+   under the header and the bottom fade into the page, leaving the middle of the video clear */
+.hero__shade { position: absolute; inset: 0; z-index: -3; background: linear-gradient(90deg, rgba(5, 14, 8, .94) 0%, rgba(5, 14, 8, .88) 24%, rgba(5, 14, 8, .72) 44%, rgba(5, 14, 8, .42) 60%, rgba(5, 14, 8, .14) 74%, rgba(5, 14, 8, 0) 86%), linear-gradient(180deg, rgba(5, 14, 8, .5) 0%, rgba(5, 14, 8, 0) 24%, rgba(5, 14, 8, 0) 56%, rgba(5, 14, 8, .5) 80%, var(--ink) 100%), radial-gradient(70% 60% at 15% 85%, rgba(5, 14, 8, .85), transparent 70%); }
 .hero__beams { position: absolute; inset: 0; z-index: -2; pointer-events: none; mix-blend-mode: screen; }
 .hero__beams i { position: absolute; top: -30%; width: 34vw; height: 125%; background: linear-gradient(180deg, rgba(255, 222, 120, .3), rgba(255, 204, 0, .06) 55%, transparent 78%); filter: blur(26px); transform-origin: 50% 0; animation: sway 10s ease-in-out infinite alternate; }
 .hero__beams i:nth-child(1) { left: -8%; rotate: -28deg; }
@@ -237,6 +239,21 @@ main:focus { outline: none; }
 .hero__screen { position: absolute; inset: 0; pointer-events: none; }
 /* .wrap's auto side margins stop a flex item from stretching, so the grid needs its width set */
 .hero__grid { width: 100%; }
+/* the bud trophy floats on the right of the home hero: decorative, behind the text and above the video. It rises in
+   with the hero, then drifts up and down slowly over a pool of gold light. On phones, where the text runs the full
+   width, it floats centred above the headline. The video's pause button stills it too; reduced motion keeps it still */
+.hero__trophy { position: absolute; z-index: -1; pointer-events: none; top: 13%; right: max(var(--gut), calc(50% - 584px)); height: min(70%, 690px); aspect-ratio: 623 / 1266; }
+.hero__trophy::before { content: ''; position: absolute; inset: 6% -55% 18%; z-index: -1; background: radial-gradient(closest-side, rgba(255, 206, 60, .3), rgba(255, 170, 0, .1) 55%, transparent); animation: trophyGlow 7.5s ease-in-out infinite; }
+.hero__trophy::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: -4%; height: 6%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 200, 70, .55), transparent); animation: trophyPool 7.5s ease-in-out infinite; }
+.hero__trophy-float { height: 100%; animation: trophyFloat 7.5s ease-in-out infinite; }
+.hero__trophy img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 22px 34px rgba(0, 0, 0, .55)); }
+.hero.is-anim .hero__trophy { animation: rise 1.2s .55s var(--pop) both; }
+.hero.is-still .hero__trophy-float, .hero.is-still .hero__trophy::before, .hero.is-still .hero__trophy::after { animation-play-state: paused; }
+@keyframes trophyFloat { 0%, 100% { transform: translateY(0) rotate(-1.4deg); } 50% { transform: translateY(-3.4%) rotate(1.2deg); } }
+@keyframes trophyPool { 0%, 100% { transform: scaleX(1); opacity: .85; } 50% { transform: scaleX(.76); opacity: .45; } }
+@keyframes trophyGlow { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
+@media (max-width: 1023px) { .hero__trophy { top: 12%; height: 50%; right: max(var(--gut), 4vw); } }
+@media (max-width: 760px) { .hero__trophy { position: relative; top: auto; right: auto; flex: none; height: clamp(150px, 23svh, 210px); margin: 0 auto 6px; } }
 
 .marq { position: relative; overflow: hidden; padding: 20px 0; border-block: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(255, 204, 0, .36) 25%, rgba(255, 204, 0, .36) 75%, transparent) 1; background: linear-gradient(90deg, var(--ink), #0B2413 50%, var(--ink)); }
 .marq__track { display: flex; width: max-content; animation: marq 46s linear infinite; }
@@ -288,7 +305,8 @@ main:focus { outline: none; }
 .reel__btn { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(252, 250, 246, .06); box-shadow: inset 0 0 0 1px var(--line-2); color: inherit; cursor: pointer; transition: box-shadow .25s, color .25s; }
 .reel__btn:hover, .reel__btn:focus-visible { color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .reel__btn .ic { width: 18px; height: 18px; }
-.reel__btn--up .ic { transform: rotate(180deg); }
+.reel__btn--prev .ic { transform: rotate(180deg); }
+.reel__prog { display: none; }
 .reel__btn[aria-pressed="true"] .is-pause, .reel__btn[aria-pressed="false"] .is-play { display: none; }
 
 /* tabs */
@@ -833,6 +851,7 @@ main:focus { outline: none; }
   .hero__line { margin-inline: auto; }
   /* the headline is centred here, so the scrim darkens evenly behind the text block instead of from the left */
   .hero__shade { background: linear-gradient(180deg, rgba(5, 14, 8, .55) 0%, rgba(5, 14, 8, .22) 14%, rgba(5, 14, 8, .62) 30%, rgba(5, 14, 8, .74) 52%, rgba(5, 14, 8, .84) 76%, var(--ink) 100%); }
+  .hero__media::after { background: linear-gradient(180deg, rgba(10, 46, 20, .55), rgba(5, 14, 8, .3)); }
   .rule, .step { grid-template-columns: 1fr; justify-items: center; }
   .quote { text-align: left; }
   .steps--row { grid-template-columns: 1fr; }
@@ -974,28 +993,62 @@ main:focus { outline: none; }
 .fx-prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; transform: scaleX(0); transform-origin: 0 50%;
   background: linear-gradient(90deg, rgba(255, 204, 0, .2), var(--gold) 70%, #FFF3BF); box-shadow: 0 0 10px rgba(255, 204, 0, .45); }
 
-/* ---- the lineup reel (js/fx.js block 6). The category cards turn on a drum like a slot-machine reel. The script
-   writes each card's place on the drum (transform, opacity, --dim) every frame; this lays out the stage, dims the
-   cards that lean away, lights the card in front and blurs the cards along the spin while it moves */
-.fx .reel.is-reel { --reel-w: clamp(230px, 23vw, 310px); display: grid; grid-template-columns: calc(var(--reel-w) + 140px) minmax(0, 34rem); justify-content: center; align-items: center; gap: clamp(32px, 5vw, 88px); }
-.fx .reel.is-reel .reel__stage { position: relative; height: var(--reel-h, 640px); overflow: hidden;
-  -webkit-mask: linear-gradient(180deg, transparent, #000 17%, #000 83%, transparent); mask: linear-gradient(180deg, transparent, #000 17%, #000 83%, transparent); }
-.fx .reel.is-reel .reel__list { position: absolute; inset: 0; display: block; }
-.fx .reel.is-reel .reel__item { position: absolute; left: 50%; top: 50%; width: var(--reel-w); will-change: transform, opacity; }
+/* ---- the lineup reel (js/fx.js block 6): one set of ten category cards in three formats, set by data-reel.
+     v     a drum turning top to bottom, the caption beside the card in front (the home page)
+     h     the same drum on its side, the caption under the card in front
+     rail  a flat shelf that scrolls sideways and snaps each card to the middle
+   The script writes each card's place (transform, opacity, --dim) as it moves. This lays each format out, dims the
+   cards away from the front and lights the card in front. On the drums the script also blurs the cards along the spin */
+.fx .reel.is-reel { --reel-w: clamp(230px, 23vw, 310px); }
 .fx .reel.is-reel .reel__card { background: linear-gradient(180deg, #13261a, #0a170f); }
 .fx .reel.is-reel .reel__card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #050e08; opacity: var(--dim, 0); pointer-events: none; }
 .fx .reel.is-reel .reel__item.is-front .reel__card { box-shadow: inset 0 0 0 1px rgba(255, 204, 0, .55), 0 34px 70px -30px rgba(255, 204, 0, .5); }
 .fx .reel.is-reel .reel__card::before { content: ''; position: absolute; left: -12%; right: -12%; top: -6%; height: 70%; z-index: -1; pointer-events: none; opacity: 0;
   background: radial-gradient(46% 72% at 50% 0%, rgba(255, 232, 150, .3), rgba(255, 204, 0, .1) 42%, transparent 74%); transition: opacity .5s var(--ease); }
 .fx .reel.is-reel .reel__item.is-front .reel__card::before { opacity: 1; }
-.fx .reel.is-spinning .reel__item { filter: url(#reel-blur); }
+.fx .reel.is-reel .reel__card { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .reel__fx { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* the two drums: every card sits at the middle of the stage and the script turns it into place */
+.fx .reel--v.is-reel .reel__stage, .fx .reel--h.is-reel .reel__stage { position: relative; height: var(--reel-h, 640px); overflow: hidden; }
+.fx .reel--v.is-reel .reel__list, .fx .reel--h.is-reel .reel__list { position: absolute; inset: 0; display: block; }
+.fx .reel--v.is-reel .reel__item, .fx .reel--h.is-reel .reel__item { position: absolute; left: 50%; top: 50%; width: var(--reel-w); will-change: transform, opacity; }
+/* v: top to bottom, caption beside */
+.fx .reel--v.is-reel { display: grid; grid-template-columns: calc(var(--reel-w) + 140px) minmax(0, 34rem); justify-content: center; align-items: center; gap: clamp(32px, 5vw, 88px); }
+.fx .reel--v.is-reel .reel__stage { -webkit-mask: linear-gradient(180deg, transparent, #000 17%, #000 83%, transparent); mask: linear-gradient(180deg, transparent, #000 17%, #000 83%, transparent); }
+/* h: left to right, caption under. A sideways swipe turns it, so the stage hands only vertical panning to the page */
+.fx .reel--h.is-reel { --reel-w: clamp(220px, 21vw, 290px); }
+.fx .reel--h.is-reel .reel__stage { touch-action: pan-y; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.fx .reel--h.is-reel .reel__cap { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; margin-top: 6px; text-align: center; }
+.fx .reel--h.is-reel .reel__info { flex: 0 0 100%; }
+.fx .reel--h.is-reel .reel__title, .fx .reel--h.is-reel .reel__meta { display: none; }
+.fx .reel--h.is-reel .reel__blurb { margin: 10px auto 0; }
+.fx .reel--h.is-reel .reel__ctas, .fx .reel--h.is-reel .reel__ctrl { margin-top: 22px; }
+/* rail: a real sideways scroller; the script steps back the cards off the middle */
+.fx .reel--rail.is-reel { --reel-w: clamp(220px, 19vw, 270px); }
+.fx .reel--rail.is-reel .reel__stage { position: relative; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; cursor: grab;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.fx .reel--rail.is-reel .reel__stage::-webkit-scrollbar { display: none; }
+.fx .reel--rail.is-reel .reel__stage.is-drag { scroll-snap-type: none; cursor: grabbing; }
+.fx .reel--rail.is-reel .reel__list { display: flex; gap: 22px; width: max-content; padding: 28px calc(50% - var(--reel-w) / 2) 34px; }
+.fx .reel--rail.is-reel .reel__item { flex: 0 0 var(--reel-w); scroll-snap-align: center; transform-origin: 50% 55%; }
+.fx .reel--rail.is-reel .reel__cap { display: flex; align-items: center; gap: 18px; }
+.fx .reel--rail.is-reel .reel__info { display: contents; }
+.fx .reel--rail.is-reel .reel__title, .fx .reel--rail.is-reel .reel__meta, .fx .reel--rail.is-reel .reel__blurb, .fx .reel--rail.is-reel .reel__ctas { display: none; }
+.fx .reel--rail.is-reel .reel__prog { display: block; flex: 1; height: 2px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.fx .reel--rail.is-reel .reel__prog i { display: block; height: 100%; background: var(--gold); transform-origin: 0 50%; transform: scaleX(var(--p, .1)); }
+.fx .reel--rail.is-reel .reel__ctrl { margin-top: 0; }
+/* the two sideways formats point their arrows left and right */
+.fx .reel--h.is-reel .reel__btn--prev .ic, .fx .reel--rail.is-reel .reel__btn--prev .ic { transform: rotate(90deg); }
+.fx .reel--h.is-reel .reel__btn--next .ic, .fx .reel--rail.is-reel .reel__btn--next .ic { transform: rotate(-90deg); }
 @media (max-width: 899px) {
-  .fx .reel.is-reel { --reel-w: min(62vw, 250px); grid-template-columns: 1fr; gap: 16px; }
-  .fx .reel.is-reel .reel__cap { text-align: center; }
-  .fx .reel.is-reel .reel__blurb { margin-inline: auto; }
-  .fx .reel.is-reel .reel__ctas, .fx .reel.is-reel .reel__ctrl { justify-content: center; }
+  .fx .reel--v.is-reel { --reel-w: min(62vw, 250px); grid-template-columns: 1fr; gap: 16px; }
+  .fx .reel--v.is-reel .reel__cap { text-align: center; }
+  .fx .reel--v.is-reel .reel__blurb { margin-inline: auto; }
+  .fx .reel--v.is-reel .reel__ctas, .fx .reel--v.is-reel .reel__ctrl { justify-content: center; }
+  .fx .reel--h.is-reel { --reel-w: min(58vw, 240px); }
+  .fx .reel--rail.is-reel { --reel-w: min(66vw, 250px); }
 }
+@media (max-width: 760px) { .fx .reel--h.is-reel .reel__ctas { flex: 0 0 100%; } }
 
 /* ---- refractor parallel: on a fine pointer the hovered trading card's edge turns into a slow green-to-gold foil, and a
    soft foil band drifts across the photo with the pointer (the tilt code in site.js already writes --px and --py) */

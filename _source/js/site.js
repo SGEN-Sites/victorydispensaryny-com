@@ -199,6 +199,7 @@
         const label = $('.sr', vbtn);
         if (vid.paused) { userPaused = false; vid.play(); vbtn.setAttribute('aria-pressed', 'false'); label.textContent = 'Pause background video'; }
         else { userPaused = true; vid.pause(); vbtn.setAttribute('aria-pressed', 'true'); label.textContent = 'Play background video'; }
+        const hero = vbtn.closest('[data-hero]'); if (hero) hero.classList.toggle('is-still', userPaused);
       });
       if ('IntersectionObserver' in window) new IntersectionObserver(([en]) => { if (userPaused) return; if (en.isIntersecting) { const q = vid.play(); if (q && q.catch) q.catch(() => {}); } else vid.pause(); }).observe(vid);
     }

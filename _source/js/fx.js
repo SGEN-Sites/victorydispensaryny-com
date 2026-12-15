@@ -275,16 +275,28 @@
       if (fill) btn.addEventListener('focus', () => { size(); btn.style.setProperty('--fx', '50%'); btn.style.setProperty('--fy', '50%'); });
     });
   });
-  /* ---- 6. the lineup reel. The category cards turn on a drum like a slot-machine reel: the card in front faces the
-     visitor at full light with its caption beside it, and the cards above and below lean away into the dark. Every few
-     seconds the reel steps on, blurring along the spin and clicking into place. It waits while the pointer or focus is
-     on a card or the caption (so the Shop link never changes under a click), while it is off screen and while the tab is
+  /* ---- 6. the lineup reel: ten category cards in one of three formats, picked by data-reel.
+       v     the cards turn on a drum from top to bottom, like a slot-machine reel. The card in front faces the visitor
+             at full light with its caption beside it; the cards above and below lean away into the dark (home page).
+       h     the same drum on its side: the cards turn left to right, the caption under the card in front. A sideways
+             swipe or drag turns it.
+       rail  a flat shelf that scrolls sideways and snaps each card to the middle; the cards off the middle step back.
+             It is a real scroller, so phones swipe it natively, and a mouse drags it.
+     Every few seconds the reel steps on (the drums blur along the spin and click into place). It waits while the pointer
+     or focus is on it (so the Shop link never changes under a click), while it is off screen and while the tab is
      hidden; the pause button stops it, and so does taking a control. Built by hand from the pattern of a reel carousel
      studied on a public component gallery (no code taken from it). Without this script, or under reduced motion, the
      cards stay a plain grid. Keyboard: the card in front is the reel's one tab stop, the arrow keys turn the reel and
      focus follows. Every card stays a real link in the list, so a screen reader still has all ten. */
-  run('reel', () => {
-    const box = d.querySelector('[data-reel]'); if (!box) return;
+  const unreel = (box) => {
+    box.classList.remove('is-reel', 'is-spinning'); box.removeAttribute('style');
+    const cap = box.querySelector('[data-reel-cap]'); if (cap) cap.hidden = true;
+    const st = box.querySelector('[data-reel-stage]'); if (st) { st.removeAttribute('style'); st.classList.remove('is-drag'); }
+    box.querySelectorAll('.reel__item').forEach((li) => { li.removeAttribute('style'); li.classList.remove('is-front'); });
+    box.querySelectorAll('.reel__card').forEach((a) => a.removeAttribute('tabindex'));
+  };
+  const reel = (box, n) => {
+    const mode = ['h', 'rail'].includes(box.dataset.reel) ? box.dataset.reel : 'v', H = mode === 'h';
     const stage = box.querySelector('[data-reel-stage]'), cap = box.querySelector('[data-reel-cap]');
     const items = Array.from(box.querySelectorAll('.reel__item')), N = items.length;
     if (!stage || !cap || N < 3) return;
@@ -292,30 +304,12 @@
     const info = q('[data-reel-info]'), capN = q('[data-reel-n]'), capT = q('[data-reel-title]'), capC = q('[data-reel-count]'), capB = q('[data-reel-blurb]');
     const go = q('[data-reel-go]'), goT = q('[data-reel-go-t]'), prev = q('[data-reel-prev]'), next = q('[data-reel-next]'), play = q('[data-reel-play]');
     const links = items.map((li) => li.querySelector('a'));
-    // the motion blur: one SVG filter that blurs along the spin only; its strength follows the reel's speed
-    const NS = 'http://www.w3.org/2000/svg', svg = d.createElementNS(NS, 'svg'), flt = d.createElementNS(NS, 'filter'), fe = d.createElementNS(NS, 'feGaussianBlur');
-    svg.setAttribute('class', 'reel__fx'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
-    flt.id = 'reel-blur'; [['x', '-5%'], ['y', '-25%'], ['width', '110%'], ['height', '150%']].forEach(([k, v]) => flt.setAttribute(k, v));
-    fe.setAttribute('stdDeviation', '0 0'); flt.appendChild(fe); svg.appendChild(flt); box.appendChild(svg);
+    const live = () => box.classList.contains('is-reel');
+    const wrap = (x) => ((x % N) + N) % N;
     box.classList.add('is-reel'); cap.hidden = false;
 
-    const STEP = 30, PERSP = 1600;   // degrees between two cards on the drum; the camera's distance in px
-    let R = 600, pos = 0, from = 0, to = 0, t0 = 0, dur = 900, raf = 0, front = -1, lastP = 0, lastT = 0;
-    const wrap = (x) => ((x % N) + N) % N;
-    const off = (i, p) => { let k = wrap(i - p); if (k > N / 2) k -= N; return k; };   // a card's place from the front
-    const measure = () => {
-      const h = items[0].offsetHeight || 400;   // one card's layout height
-      R = (h / 2 + 14) / Math.tan((STEP / 2) * Math.PI / 180);
-      stage.style.setProperty('--reel-h', `${Math.round(h * 1.72)}px`);
-    };
-    const draw = () => items.forEach((li, i) => {
-      const k = off(i, pos), a = k * STEP, r = (a * Math.PI) / 180, ak = Math.abs(k);
-      li.style.transform = `translate(-50%, -50%) perspective(${PERSP}px) translate3d(0, ${(R * Math.sin(r)).toFixed(1)}px, ${(R * (Math.cos(r) - 1)).toFixed(1)}px) rotateX(${(-a).toFixed(2)}deg)`;
-      li.style.opacity = Math.max(0, Math.min(1, 2 - ak)).toFixed(3);
-      li.style.setProperty('--dim', Math.min(0.6, ak * 0.6).toFixed(3));
-      li.style.zIndex = String(50 - Math.round(ak * 10));
-      li.style.pointerEvents = ak < 1.6 ? '' : 'none';
-    });
+    // the card in front: lit, the reel's one tab stop, and the subject of the caption
+    let front = -1;
     const setFront = (i) => {
       if (i === front) return;
       if (front >= 0) { items[front].classList.remove('is-front'); links[front].tabIndex = -1; }
@@ -325,52 +319,143 @@
       capC.textContent = items[i].querySelector('.reel__count b').textContent;
       capB.textContent = items[i].dataset.blurb || '';
       go.href = links[i].href; goT.textContent = `Shop ${capT.textContent}`;
-      info.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+      if (mode !== 'rail') info.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.2, .7, .2, 1)' });
     };
-    // ease out with a small overshoot: the reel clicks into place
-    const ease = (t) => { const c = 1.3; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-    const tick = (now) => {
-      const t = Math.min(1, (now - t0) / dur);
-      pos = from + (to - from) * ease(t);
-      const v = lastT ? (Math.abs(pos - lastP) * 1000) / Math.max(1, now - lastT) : 0;   // cards per second
-      lastP = pos; lastT = now;
-      fe.setAttribute('stdDeviation', `0 ${Math.min(6, v * 2.4).toFixed(2)}`);
-      draw(); setFront(wrap(Math.round(pos)));
-      if (t < 1) { raf = requestAnimationFrame(tick); return; }
-      raf = 0; pos = to; fe.setAttribute('stdDeviation', '0 0'); box.classList.remove('is-spinning'); draw();
-    };
-    const turn = (target) => {
-      from = pos; to = target; t0 = performance.now(); lastT = 0;
-      dur = 760 + Math.min(4, Math.abs(to - from)) * 140;
-      box.classList.add('is-spinning');
-      if (!raf) raf = requestAnimationFrame(tick);
-    };
-    const step = (n) => turn(Math.round(to) + n);
-    const show = (i) => { const k = off(i, Math.round(to)); if (k) turn(Math.round(to) + k); };
 
-    // autoplay: one step every 3.6s unless something holds it
-    let auto = true; const holds = new Set();
+    // autoplay: one step every 3.6s unless something holds it; taking a control stops it for good
+    let auto = true, suppress = false, pressed = false; const holds = new Set();
     const hold = (why, on) => { if (on) holds.add(why); else holds.delete(why); };
     const setAuto = (on) => { auto = on; play.setAttribute('aria-pressed', String(!on)); info.setAttribute('aria-live', on ? 'off' : 'polite'); };
     const takeOver = () => { if (auto) setAuto(false); };
-    setInterval(() => { if (auto && !holds.size && !d.hidden && !raf) step(1); }, 3600);
-    prev.addEventListener('click', () => { takeOver(); step(-1); });
-    next.addEventListener('click', () => { takeOver(); step(1); });
-    play.addEventListener('click', () => { setAuto(!auto); if (auto) step(1); });
+
+    let engine;
+    if (mode === 'rail') {
+      // a real scroller: the script reads where it stands, steps back the cards off the middle and moves it on
+      let aim = 0, until = 0, rafR = 0;
+      const mid = (li) => li.offsetLeft + li.offsetWidth / 2;
+      const unit = () => (items[1].offsetLeft - items[0].offsetLeft) || (items[0].offsetWidth + 22);
+      const draw = () => {
+        rafR = 0; if (!live()) return;
+        const c = stage.scrollLeft + stage.clientWidth / 2, u = unit();
+        let best = 0, bd = Infinity;
+        items.forEach((li, i) => {
+          const k = (mid(li) - c) / u, ak = Math.min(1, Math.abs(k));
+          li.style.transform = `scale(${(1 - ak * 0.09).toFixed(4)})`;
+          li.style.setProperty('--dim', (ak * 0.5).toFixed(3));
+          if (Math.abs(k) < bd) { bd = Math.abs(k); best = i; }
+        });
+        box.style.setProperty('--p', Math.min(1, Math.max(1 / N, ((c - mid(items[0])) / u + 1) / N)).toFixed(4));
+        setFront(best);
+      };
+      stage.addEventListener('scroll', () => { if (!rafR) rafR = requestAnimationFrame(draw); }, { passive: true });
+      const goTo = (i) => { aim = i; until = performance.now() + 900; stage.scrollTo({ left: mid(items[i]) - stage.clientWidth / 2, behavior: 'smooth' }); };
+      const at = () => (performance.now() < until ? aim : front);
+      engine = { step: (k) => goTo(wrap(at() + k)), show: (i) => { if (i !== at()) goTo(i); }, target: at, busy: () => performance.now() < until, setup: draw, resize: draw };
+      // a mouse drags the shelf, and the snap waits until the button is let go
+      let drag = null;
+      stage.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, left: stage.scrollLeft, id: e.pointerId, moved: false }; });
+      stage.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x;
+        if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; takeOver(); stage.classList.add('is-drag'); try { stage.setPointerCapture(e.pointerId); } catch (err) { /* the press already ended */ } }
+        if (drag.moved) stage.scrollLeft = drag.left - dx;
+      });
+      const drop = () => { if (!drag) return; if (drag.moved) { suppress = true; stage.classList.remove('is-drag'); goTo(front); } drag = null; };
+      stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
+      stage.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) takeOver(); }, { passive: true });
+      stage.addEventListener('touchstart', takeOver, { passive: true });
+    } else {
+      // the drums. The motion blur is one SVG filter per reel that blurs along the spin only, as strong as the reel is fast
+      const STEP = H ? 34 : 30, PERSP = H ? 1800 : 1600, GAP = H ? 18 : 14;   // degrees between cards, camera distance, px between neighbours
+      const NS = 'http://www.w3.org/2000/svg', svg = d.createElementNS(NS, 'svg'), flt = d.createElementNS(NS, 'filter'), fe = d.createElementNS(NS, 'feGaussianBlur'), fid = `reel-blur-${n}`;
+      svg.setAttribute('class', 'reel__fx'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+      flt.id = fid; (H ? [['x', '-25%'], ['y', '-5%'], ['width', '150%'], ['height', '110%']] : [['x', '-5%'], ['y', '-25%'], ['width', '110%'], ['height', '150%']]).forEach(([k, v]) => flt.setAttribute(k, v));
+      fe.setAttribute('stdDeviation', '0 0'); flt.appendChild(fe); svg.appendChild(flt); box.appendChild(svg);
+      let R = 600, pos = 0, from = 0, to = 0, t0 = 0, dur = 900, raf = 0, lastP = 0, lastT = 0;
+      const off = (i, p) => { let k = wrap(i - p); if (k > N / 2) k -= N; return k; };   // a card's place from the front
+      const measure = () => {
+        const w = items[0].offsetWidth || 300, h = items[0].offsetHeight || 400;   // one card's layout size
+        R = ((H ? w : h) / 2 + GAP) / Math.tan((STEP / 2) * Math.PI / 180);
+        stage.style.setProperty('--reel-h', `${Math.round(H ? h + 70 : h * 1.72)}px`);
+      };
+      const draw = () => {
+        if (!live()) return;
+        items.forEach((li, i) => {
+          const k = off(i, pos), a = k * STEP, r = (a * Math.PI) / 180, ak = Math.abs(k);
+          const along = (R * Math.sin(r)).toFixed(1), depth = (R * (Math.cos(r) - 1)).toFixed(1);
+          li.style.transform = H
+            ? `translate(-50%, -50%) perspective(${PERSP}px) translate3d(${along}px, 0, ${depth}px) rotateY(${a.toFixed(2)}deg)`
+            : `translate(-50%, -50%) perspective(${PERSP}px) translate3d(0, ${along}px, ${depth}px) rotateX(${(-a).toFixed(2)}deg)`;
+          li.style.opacity = Math.max(0, Math.min(1, (H ? 2.7 : 2) - ak)).toFixed(3);
+          li.style.setProperty('--dim', Math.min(0.6, ak * (H ? 0.42 : 0.6)).toFixed(3));
+          li.style.zIndex = String(50 - Math.round(ak * 10));
+          li.style.pointerEvents = ak < 1.6 ? '' : 'none';
+        });
+      };
+      // ease out with a small overshoot: the reel clicks into place
+      const ease = (t) => { const c = 1.3; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+      const tick = (now) => {
+        if (!live()) { raf = 0; return; }
+        const t = Math.min(1, (now - t0) / dur);
+        pos = from + (to - from) * ease(t);
+        const v = lastT ? (Math.abs(pos - lastP) * 1000) / Math.max(1, now - lastT) : 0;   // cards per second
+        lastP = pos; lastT = now;
+        const b = Math.min(6, v * 2.4).toFixed(2);
+        fe.setAttribute('stdDeviation', H ? `${b} 0` : `0 ${b}`);
+        draw(); setFront(wrap(Math.round(pos)));
+        if (t < 1) { raf = requestAnimationFrame(tick); return; }
+        raf = 0; pos = to; fe.setAttribute('stdDeviation', '0 0'); box.classList.remove('is-spinning');
+        items.forEach((li) => { li.style.filter = ''; }); draw();
+      };
+      const turn = (target) => {
+        from = pos; to = target; t0 = performance.now(); lastT = 0;
+        dur = 760 + Math.min(4, Math.abs(to - from)) * 140;
+        box.classList.add('is-spinning'); items.forEach((li) => { li.style.filter = `url(#${fid})`; });
+        if (!raf) raf = requestAnimationFrame(tick);
+      };
+      engine = {
+        step: (k) => turn(Math.round(to) + k),
+        show: (i) => { const k = off(i, Math.round(to)); if (k) turn(Math.round(to) + k); },
+        target: () => wrap(Math.round(to)),
+        busy: () => !!raf,
+        setup: () => { measure(); draw(); }, resize: () => { measure(); draw(); },
+      };
+      if (H) {
+        // a sideways swipe (touch) or drag (mouse) turns the ring one card
+        let sw = null;
+        stage.addEventListener('pointerdown', (e) => { if (e.button === 0) sw = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+        stage.addEventListener('pointerup', (e) => {
+          if (!sw || e.pointerId !== sw.id) return;
+          const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) { suppress = true; takeOver(); engine.step(dx < 0 ? 1 : -1); }
+        });
+        stage.addEventListener('pointercancel', () => { sw = null; });
+      }
+    }
+
+    setInterval(() => { if (live() && auto && !holds.size && !d.hidden && !engine.busy()) engine.step(1); }, 3600);
+    prev.addEventListener('click', () => { takeOver(); engine.step(-1); });
+    next.addEventListener('click', () => { takeOver(); engine.step(1); });
+    play.addEventListener('click', () => { setAuto(!auto); if (auto) engine.step(1); });
+    // a press is not a focus move: pressing the mouse focuses the card before the click, and turning the reel then
+    // would put the pressed card in front before its click lands (the click would open its menu instead of turning)
+    stage.addEventListener('pointerdown', () => { pressed = true; suppress = false; }, true);
+    addEventListener('pointerup', () => setTimeout(() => { pressed = false; }), true);
+    stage.addEventListener('dragstart', (e) => e.preventDefault());
     stage.addEventListener('click', (e) => {
+      if (suppress) { suppress = false; e.preventDefault(); return; }   // the end of a swipe or a drag is not a click
       const li = e.target.closest('.reel__item'); if (!li) return;
-      // the card in front opens its menu, and so does Enter on a focused card (detail 0). Compare with the card on
-      // screen, not the target: pressing the mouse focuses the card first, and focus has already set the reel turning
+      // the card in front opens its menu, and so does Enter on a focused card (detail 0)
       const i = items.indexOf(li); if (i === front || e.detail === 0) return;
-      e.preventDefault(); takeOver(); show(i);
+      e.preventDefault(); takeOver(); engine.show(i);
     });
     stage.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      e.preventDefault(); takeOver(); step(e.key === 'ArrowDown' ? 1 : -1);
-      links[wrap(Math.round(to))].focus({ preventScroll: true });
+      const dir = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!dir) return;
+      e.preventDefault(); takeOver(); engine.step(dir);
+      links[engine.target()].focus({ preventScroll: true });
     });
-    // a card reached another way (a screen reader's list of links) turns to the front when it takes focus
-    stage.addEventListener('focusin', (e) => { const li = e.target.closest('.reel__item'); if (li) show(items.indexOf(li)); });
+    // a card reached another way (Tab, a screen reader's list of links) turns to the front when it takes focus
+    stage.addEventListener('focusin', (e) => { if (pressed) return; const li = e.target.closest('.reel__item'); if (li) engine.show(items.indexOf(li)); });
     // the controls never hold the reel: pressing play while the pointer or focus is on it must start it
     const held = (el) => !!el && !el.closest('.reel__ctrl');
     box.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') hold('hover', held(e.target)); });
@@ -379,15 +464,10 @@
     box.addEventListener('focusout', (e) => { if (!box.contains(e.relatedTarget)) hold('focus', false); });
     new IntersectionObserver((es) => es.forEach((e) => hold('away', !e.isIntersecting)), { threshold: 0.3 }).observe(box);
     links.forEach((a) => { a.tabIndex = -1; });
-    measure(); setFront(0); draw();
-    const again = () => { measure(); draw(); };
+    setFront(0); engine.setup();
+    const again = () => { if (live()) engine.resize(); };
     addEventListener('resize', again); addEventListener('load', again);
     if (d.fonts && d.fonts.ready) d.fonts.ready.then(again);
-  }, () => {
-    const box = d.querySelector('[data-reel]'); if (!box) return;
-    box.classList.remove('is-reel', 'is-spinning');
-    const cap = box.querySelector('[data-reel-cap]'); if (cap) cap.hidden = true;
-    box.querySelectorAll('.reel__item').forEach((li) => { li.removeAttribute('style'); li.classList.remove('is-front'); });
-    box.querySelectorAll('.reel__card').forEach((a) => a.removeAttribute('tabindex'));
-  });
+  };
+  run('reel', () => d.querySelectorAll('[data-reel]').forEach((box, n) => reel(box, n)), () => d.querySelectorAll('[data-reel]').forEach(unreel));
 })();

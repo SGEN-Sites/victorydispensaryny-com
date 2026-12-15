@@ -95,11 +95,12 @@ const GRAD = {
   nightout: 'Two friends smiling on a lit-up street at night',
   sparklers: 'Friends gathered under string lights at night, sparklers in hand',
   wetcourt: 'AI-generated image: an empty outdoor basketball court after rain, lit by park lamps',
+  bundle: 'AI-generated image: one product from each category set out together on a wooden table at night, under string lights',
 };
 function photo(n, { cls = '', sizes = '100vw', eager = false, alt } = {}) {
   const [w, h] = dims(SRC + `assets/img/g-${n}-1920.webp`);
   const a = alt === undefined ? GRAD[n] : alt;
-  return `<img${cls ? ` class="${cls}"` : ''} src="${I(`g-${n}-1200.webp`)}" srcset="${[720, 1200, 1920].map((x) => `${I(`g-${n}-${x}.webp`)} ${x}w`).join(', ')}" sizes="${sizes}" width="${w}" height="${h}" alt="${esc(a)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" data-ai="${n === 'wetcourt' ? 'generated' : 'graded'}">`;
+  return `<img${cls ? ` class="${cls}"` : ''} src="${I(`g-${n}-1200.webp`)}" srcset="${[720, 1200, 1920].map((x) => `${I(`g-${n}-${x}.webp`)} ${x}w`).join(', ')}" sizes="${sizes}" width="${w}" height="${h}" alt="${esc(a)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" data-ai="${n === 'wetcourt' || n === 'bundle' ? 'generated' : 'graded'}">`;
 }
 function med(c) {
   if (c.med) { const [w, h] = dims(SRC + 'assets/img/' + c.med); return `<img src="${I(c.med)}" width="${w}" height="${h}" alt="" loading="lazy" decoding="async">`; }
@@ -240,7 +241,7 @@ ${col('Victory', [['about-us/', 'About us'], ['daily-deals/', 'Our deals'], ['re
 <div class="wrap ftr__legal">
 <p class="ftr__lic">${F.legal} · Conditional Adult-Use Retail Dispensary (${F.program}) · NYS license ${F.license}</p>
 <p class="ftr__warn">${esc(WARNING)}</p>
-<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court is AI-generated.</p>
+<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court and the product bundle on the table are AI-generated.</p>
 <p class="ftr__links"><span>© 2026 Victory Dispensary</span><a href="${L('privacy-policy/')}">Privacy policy</a><a href="${L('terms-of-service/')}">Terms of service</a><a href="${L('sitemap/')}">Site map</a></p>
 </div>
 <div class="ftr__fin" data-finale aria-hidden="true"><span class="ftr__word" data-word="Victory">Victory</span></div></footer>`;
@@ -308,7 +309,7 @@ function dealsBand(sec) {
   return `<section class="band band--gold" aria-labelledby="dl-t"><div class="band__rim" aria-hidden="true"></div><div class="band__bg" aria-hidden="true"></div>
 <div class="wrap band__in"><div class="band__copy rv">${kick('Deal day', sec)}<h2 class="band__t" id="dl-t">Every Day Is Deal&nbsp;Day.</h2><p class="band__lede">Discover limited-time savings across every category.</p>
 <div class="ctas">${btn(L('daily-deals/'), 'See our deals', { v: 'ink' })}${btn(F.shopDeals, 'Deals on the live menu', { v: 'ink-ghost', ext: true })}</div></div>
-<div class="band__art rv"><div class="band__photo">${photo('sparklers', { alt: '', sizes: '(max-width: 900px) 100vw, 42vw' })}</div>
+<div class="band__art rv"><div class="band__photo">${photo('bundle', { sizes: '(max-width: 900px) 100vw, 42vw' })}</div>
 <svg class="seal" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="seal-p" d="M100 100m-74 0a74 74 0 1 1 148 0a74 74 0 1 1-148 0"/></defs><circle cx="100" cy="100" r="96"/><text><textPath href="#seal-p">EVERY DAY IS DEAL DAY · EVERY DAY IS DEAL DAY ·</textPath></text><use href="#i-v" x="70" y="70" width="60" height="60"/></svg></div></div></section>`;
 }
 function storeBlock(sec, { title = '3655 E Tremont Ave', k = 'Home field' } = {}) {
@@ -341,6 +342,31 @@ function homeSource() {
   return { ...b, why: { line: why[0], items: [0, 1, 2, 3].map((i) => [why[1 + i * 2], why[2 + i * 2]]) } };
 }
 
+// the category lineup, one component in three formats (js/fx.js block 6 runs it): v = a vertical reel (the home page),
+// h = the same reel on its side, rail = a sideways shelf that snaps. Without the script it is a plain grid of cards.
+function lineup(mode = 'v') {
+  const c0 = CATS[0];
+  return `<div class="reel reel--${mode} rv" data-reel="${mode}">
+<div class="reel__stage" data-reel-stage><ol class="reel__list" aria-label="Categories">${CATS.map((c) => `<li class="reel__item" data-blurb="${esc(c.blurb)}"><a class="reel__card" href="${L(`shop/${c.slug}/`)}"><span class="reel__ph">${med(c)}</span><span class="reel__txt"><span class="reel__name">${c.label}</span><span class="reel__count"><b>${c.count}</b> items</span></span></a></li>`).join('')}</ol></div>
+<div class="reel__cap" data-reel-cap hidden><div class="reel__info" data-reel-info><p class="reel__num" aria-hidden="true"><b data-reel-n>01</b> / ${String(CATS.length).padStart(2, '0')}</p><span class="reel__prog" aria-hidden="true"><i></i></span><p class="reel__title" data-reel-title>${c0.label}</p><p class="reel__meta"><b data-reel-count>${c0.count}</b> items on the menu</p><p class="reel__blurb" data-reel-blurb>${esc(c0.blurb)}</p></div>
+<div class="ctas reel__ctas"><a class="btn btn--primary" href="${L(`shop/${c0.slug}/`)}" data-reel-go><span data-reel-go-t>Shop ${c0.label}</span>${ic('arrow')}</a></div>
+<div class="reel__ctrl"><button class="reel__btn reel__btn--prev" type="button" data-reel-prev aria-label="Previous category">${ic('chev')}</button><button class="reel__btn reel__btn--next" type="button" data-reel-next aria-label="Next category">${ic('chev')}</button><button class="reel__btn" type="button" data-reel-play aria-pressed="false" aria-label="Pause the category reel">${ic('pause', 'is-pause')}${ic('play', 'is-play')}</button></div></div>
+</div>`;
+}
+
+// preview only: the three lineup formats side by side, for the owner to pick one (noindex like every page; not in the site map)
+function lineupOptions() {
+  at('lineup-options/');
+  const fmts = [
+    ['v', 'Format A', 'Vertical reel.', 'The cards turn on a drum from top to bottom, and the caption sits beside the card in front. This is the format on the home page now.'],
+    ['h', 'Format B', 'Horizontal ring.', 'The same reel turned on its side. The cards turn left to right around a ring, with the caption under the card in front. A swipe or a drag turns it.'],
+    ['rail', 'Format C', 'Snap rail.', 'A flat shelf of cards that scrolls sideways and snaps each card to the middle. Phones swipe it, a mouse drags it and the arrows step it.'],
+  ];
+  const main = shopHead({ k: 'Preview', h1: 'Category carousel options', lede: 'Three formats for the category lineup on the home page, with the same ten cards in each. Pick one and it goes on the home page.', trail: [['Category carousel options']] })
+    + fmts.map(([m, k, h, lede], i) => `<section class="sec" id="format-${'abc'[i]}"><div class="wrap">${shead({ sec: i + 1, k, t: h, lede })}${lineup(m)}</div></section>`).join('\n');
+  write('lineup-options/', layout({ route: 'lineup-options/', title: 'Category Carousel Options | Victory Dispensary', desc: 'Three formats for the category lineup on the Victory Dispensary home page preview.', main, cls: 'pg-list' }));
+}
+
 function home() {
   R = '';
   const src = homeSource(); const m = meta('index.html');
@@ -350,6 +376,7 @@ function home() {
   const main = `
 <section class="hero lit" data-hero>
 <div class="hero__shade" aria-hidden="true"></div><div class="hero__beams" aria-hidden="true"><i></i><i></i><i></i></div><div class="hero__spot" aria-hidden="true"></div>
+<div class="hero__trophy" data-depth="0.14" aria-hidden="true"><div class="hero__trophy-float"><img src="${I('trophy-623.webp')}" srcset="${I('trophy-320.webp')} 320w, ${I('trophy-623.webp')} 623w" sizes="(max-width: 760px) 110px, (max-width: 1023px) 240px, 340px" width="623" height="1266" alt="" decoding="async"></div></div>
 <div class="wrap hero__grid">
 <div class="hero__screen"><div class="hero__media" data-depth="0.1"><video class="hero__video" muted playsinline loop preload="none" poster="${I('hero-poster.jpg')}" data-hero-video data-src-lg="${A('video/hero.mp4')}" data-src-sm="${A('video/hero-m.mp4')}" aria-hidden="true"></video></div><button type="button" class="hero__pause" data-video-toggle aria-pressed="false" hidden>${ic('pause', 'is-pause')}${ic('play', 'is-play')}<span class="sr">Pause background video</span></button></div>
 <div class="hero__in">
@@ -368,12 +395,7 @@ function home() {
 
 <section class="sec" id="lineup"><div class="wrap">
 ${shead({ sec: 1, k: 'The lineup', t: 'Pick your category.', lede: `${PRODUCTS.length} products from Victory’s live menu, sorted the way you shop. Every tile opens a full menu with filters.` })}
-<div class="reel rv" data-reel>
-<div class="reel__stage" data-reel-stage><ol class="reel__list" aria-label="Categories">${CATS.map((c) => `<li class="reel__item" data-blurb="${esc(c.blurb)}"><a class="reel__card" href="${L(`shop/${c.slug}/`)}"><span class="reel__ph">${med(c)}</span><span class="reel__txt"><span class="reel__name">${c.label}</span><span class="reel__count"><b>${c.count}</b> items</span></span></a></li>`).join('')}</ol></div>
-<div class="reel__cap" data-reel-cap hidden><div class="reel__info" data-reel-info><p class="reel__num" aria-hidden="true"><b data-reel-n>01</b> / ${String(CATS.length).padStart(2, '0')}</p><p class="reel__title" data-reel-title>${CATS[0].label}</p><p class="reel__meta"><b data-reel-count>${CATS[0].count}</b> items on the menu</p><p class="reel__blurb" data-reel-blurb>${esc(CATS[0].blurb)}</p></div>
-<div class="ctas reel__ctas"><a class="btn btn--primary" href="${L(`shop/${CATS[0].slug}/`)}" data-reel-go><span data-reel-go-t>Shop ${CATS[0].label}</span>${ic('arrow')}</a></div>
-<div class="reel__ctrl"><button class="reel__btn reel__btn--up" type="button" data-reel-prev aria-label="Previous category">${ic('chev')}</button><button class="reel__btn" type="button" data-reel-next aria-label="Next category">${ic('chev')}</button><button class="reel__btn" type="button" data-reel-play aria-pressed="false" aria-label="Pause the category reel">${ic('pause', 'is-pause')}${ic('play', 'is-play')}</button></div></div>
-</div>
+${lineup()}
 </div></section>
 
 <section class="sec sec--menu"><div class="wrap">
@@ -799,7 +821,7 @@ function assets() {
   bundle(SRC + 'styles/site.css', SRC + 'styles/fx.css', DIST + 'assets/css/site.css');
   bundle(SRC + 'js/site.js', SRC + 'js/fx.js', DIST + 'assets/js/site.js');
   for (const f of ['sofia-xc-italic.woff2', 'sofia-c.woff2', 'sofia.woff2']) copy(SRC + 'assets/fonts/' + f, DIST + 'assets/fonts/' + f);
-  for (const f of fs.readdirSync(SRC + 'assets/img')) if (/^(g-.*\.webp|c-.*|logo\.png|hero-poster\.jpg)$/.test(f)) copy(SRC + 'assets/img/' + f, DIST + 'assets/img/' + f);
+  for (const f of fs.readdirSync(SRC + 'assets/img')) if (/^(g-.*\.webp|c-.*|trophy-\d+\.webp|logo\.png|hero-poster\.jpg)$/.test(f)) copy(SRC + 'assets/img/' + f, DIST + 'assets/img/' + f);
   for (const f of new Set(PRODUCTS.map((p) => p.img))) copy(SRC + 'assets/prod/' + f, DIST + 'assets/prod/' + f);
   for (const f of ['hero.mp4', 'hero-m.mp4']) copy(SRC + 'assets/video/' + f, DIST + 'assets/video/' + f);
   fs.writeFileSync(DIST + 'robots.txt', 'User-agent: *\nDisallow: /\n');
@@ -814,7 +836,7 @@ aboutPage(); dealsPage(); eventsPage(); educationPage(); articlePages(); legalPa
 shopHub(); categoryPages(); productPages(); brandPages();
 strainGuide(); productGuide(); rulesPage(); firstVisit(); faqPage();
 visitPage(); pickupPage(); rewardsPage(); communityPage(); partnerPage(); contactPage(); areaPages();
-sitemapPage(); notFound();
+lineupOptions(); sitemapPage(); notFound();
 // an earlier preview used /loyalty/; forward it to /rewards/ (not listed in the sitemap)
 fs.mkdirSync(DIST + 'loyalty', { recursive: true });
 fs.writeFileSync(DIST + 'loyalty/index.html', '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Rewards | Victory Dispensary</title><meta http-equiv="refresh" content="0; url=../rewards/"><link rel="canonical" href="../rewards/"></head><body><p><a href="../rewards/">Victory Rewards has moved here.</a></p></body></html>');
