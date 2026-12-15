@@ -210,16 +210,6 @@ function gate() {
 </div></div>`;
 }
 
-// Preview-only type switcher: A is the default; B and C load their fonts only when chosen.
-const TYPE_OPTIONS = [
-  ['a', 'Option A · current', 'Brand Flex', 'Roboto Flex + Roboto Slab', 'Victory’s current site already runs on Roboto and Roboto Slab. This option pushes that family to its narrowest, heaviest cut, and the slab numerals read like a scoreboard.'],
-  ['b', 'Option B', 'Fast Break', 'Sofia Sans: Extra Condensed, Condensed and Text', 'Black italic headlines that lean forward like a fast-break broadcast graphic. One family from headline to fine print keeps it tight and modern.'],
-  ['c', 'Option C', 'Pinstripe', 'Alumni Sans, Alumni Sans Pinstripe + Instrument Sans', 'Tall condensed headlines with an after-hours lounge feel, pinstriped numerals as a nod to Bronx baseball, and a crisp sans for reading.'],
-];
-function fontSwitch() {
-  return `<div class="fsw" data-fsw><div class="fsw__p" id="fsw-p" hidden><p class="fsw__h">Type options <small>Preview</small></p>${TYPE_OPTIONS.map(([k, , name, fonts]) => `<button type="button" class="fsw__o fo-${k}" data-fsw-set="${k}" aria-pressed="${k === 'a'}"><b>${k.toUpperCase()} · ${name}</b><small>${fonts}</small></button>`).join('')}<a class="fsw__cmp" href="${L('type-options/')}">Compare side by side${ic('arrow')}</a></div><button type="button" class="fsw__btn" aria-expanded="false" aria-controls="fsw-p" data-fsw-btn><span aria-hidden="true">Aa</span><span class="sr">Type options</span></button></div>`;
-}
-
 function pickbar() {
   return `<aside class="pickbar" data-pickbar aria-label="Your pickup store" hidden><div class="pickbar__in glass">
 <a class="pickbar__store" href="${L('visit/')}"><span class="pickbar__mark">${ic('v')}</span><span class="pickbar__txt"><small>Pickup at</small><b>Victory<span class="pickbar__loc"> · E Tremont Ave</span></b></span></a>
@@ -248,7 +238,7 @@ ${col('Victory', [['about-us/', 'About us'], ['daily-deals/', 'Our deals'], ['re
 <div class="wrap ftr__legal">
 <p class="ftr__lic">${F.legal} · Conditional Adult-Use Retail Dispensary (${F.program}) · NYS license ${F.license}</p>
 <p class="ftr__warn">${esc(WARNING)}</p>
-<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court is AI-generated. Type options: <a href="${L('type-options/')}">compare A, B and C</a>.</p>
+<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court is AI-generated.</p>
 <p class="ftr__links"><span>© 2026 Victory Dispensary</span><a href="${L('privacy-policy/')}">Privacy policy</a><a href="${L('terms-of-service/')}">Terms of service</a><a href="${L('sitemap/')}">Site map</a></p>
 </div></footer>`;
 }
@@ -259,14 +249,13 @@ function layout({ route, title, desc, main, cls = '', canonical = '', jsonld = '
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="robots" content="noindex, nofollow">
 ${canonical ? `<link rel="canonical" href="${canonical}">` : ''}<meta name="theme-color" content="#050E08">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Victory Dispensary"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<link rel="icon" type="image/png" href="${I('logo.png')}"><link rel="preload" href="${A('fonts/roboto-flex.woff2')}" as="font" type="font/woff2" crossorigin>
-<script>try{var f=new URLSearchParams(location.search).get('font');if(/^[abc]$/.test(f||''))localStorage.setItem('vd-font',f);else f=localStorage.getItem('vd-font');if(f==='b'||f==='c')document.documentElement.setAttribute('data-font',f)}catch(e){}</script>
+<link rel="icon" type="image/png" href="${I('logo.png')}"><link rel="preload" href="${A('fonts/sofia-xc-italic.woff2')}" as="font" type="font/woff2" crossorigin><link rel="preload" href="${A('fonts/sofia-c.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${A('css/site.css')}">
 <script src="${A('js/site.js')}" defer></script>${jsonld ? `\n<script type="application/ld+json">${jsonld}</script>` : ''}
 </head><body class="${cls}${/^\s*<section class="p?hero/.test(main) ? ' has-hero' : ''}">${SPRITE}
 ${gate()}${header()}
 <main id="main" tabindex="-1">${main}</main>
-${footer()}${pickbar()}${fontSwitch()}
+${footer()}${pickbar()}
 </body></html>`;
 }
 
@@ -769,21 +758,6 @@ function areaPages() {
   }
 }
 
-function typeOptions() {
-  at('type-options/');
-  const main = `<section class="sec sec--tight"><div class="wrap">
-<div class="specs">${TYPE_OPTIONS.map(([k, tag, name, fonts, why], i) => `<article class="spec fo-${k}" data-spec="${k}">
-<p class="spec__tag">${tag}</p><h2 class="spec__name">${name}</h2><p class="spec__fonts">${fonts}</p>
-<div class="spec__stage" aria-hidden="true">${kick('The menu', 2)}<div class="spec__row"><span class="spec__num">${pad(i + 1)}</span><p class="spec__h">This is what <span>winning</span> feels like.</p></div>
-<dl class="spec__board"><div><dt>Hours</dt><dd>10 AM to 11 PM</dd></div><div><dt>On the menu</dt><dd>${PRODUCTS.length} items</dd></div></dl>
-<p class="spec__body">Victory Dispensary was created with a simple idea: cannabis shopping should be clear, comfortable, and informed.</p></div>
-<p class="spec__why">${why}</p>
-<div class="ctas">${btn(L(`?font=${k}`), `See the site in ${name}`)}</div></article>`).join('')}</div>
-<p class="asof">${ic('id')}<span>All three are free Google Fonts under the SIL Open Font License, self-hosted with the site. The Aa button at the bottom left switches every page in this browser.</span></p>
-</div></section>`;
-  simplePage('type-options/', { k: 'Preview', h1: 'Type options', line: 'Three type systems for Victory, side by side.', img: 'floodlights', trail: [['Type options']], main, title: 'Type options | Victory Dispensary redesign preview', desc: 'Three type systems for the Victory Dispensary redesign preview, compared side by side.' });
-}
-
 function sitemapPage() {
   R = '../';
   const grp = (t, links) => `<div class="smap__grp"><h2 class="sgrp__h">${t}</h2><ul>${links.map(([h, l]) => `<li><a href="${L(h)}">${esc(l)}</a></li>`).join('')}</ul></div>`;
@@ -811,7 +785,7 @@ function copy(from, to) { fs.mkdirSync(to.slice(0, to.lastIndexOf('/')), { recur
 function assets() {
   copy(SRC + 'styles/site.css', DIST + 'assets/css/site.css');
   copy(SRC + 'js/site.js', DIST + 'assets/js/site.js');
-  for (const f of ['roboto-flex.woff2', 'roboto-slab.woff2', 'sofia-xc-italic.woff2', 'sofia-c.woff2', 'sofia.woff2', 'alumni.woff2', 'alumni-pin.woff2', 'instrument.woff2']) copy(SRC + 'assets/fonts/' + f, DIST + 'assets/fonts/' + f);
+  for (const f of ['sofia-xc-italic.woff2', 'sofia-c.woff2', 'sofia.woff2']) copy(SRC + 'assets/fonts/' + f, DIST + 'assets/fonts/' + f);
   for (const f of fs.readdirSync(SRC + 'assets/img')) if (/^(g-.*\.webp|c-.*|logo\.png|hero-poster\.jpg)$/.test(f)) copy(SRC + 'assets/img/' + f, DIST + 'assets/img/' + f);
   for (const f of new Set(PRODUCTS.map((p) => p.img))) copy(SRC + 'assets/prod/' + f, DIST + 'assets/prod/' + f);
   for (const f of ['hero.mp4', 'hero-m.mp4']) copy(SRC + 'assets/video/' + f, DIST + 'assets/video/' + f);
@@ -827,8 +801,11 @@ aboutPage(); dealsPage(); eventsPage(); educationPage(); articlePages(); legalPa
 shopHub(); categoryPages(); productPages(); brandPages();
 strainGuide(); productGuide(); rulesPage(); firstVisit(); faqPage();
 visitPage(); pickupPage(); rewardsPage(); communityPage(); partnerPage(); contactPage(); areaPages();
-typeOptions(); sitemapPage(); notFound();
+sitemapPage(); notFound();
 // an earlier preview used /loyalty/; forward it to /rewards/ (not listed in the sitemap)
 fs.mkdirSync(DIST + 'loyalty', { recursive: true });
 fs.writeFileSync(DIST + 'loyalty/index.html', '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Rewards | Victory Dispensary</title><meta http-equiv="refresh" content="0; url=../rewards/"><link rel="canonical" href="../rewards/"></head><body><p><a href="../rewards/">Victory Rewards has moved here.</a></p></body></html>');
+// the type comparison page used to choose the font; forward it home
+fs.mkdirSync(DIST + 'type-options', { recursive: true });
+fs.writeFileSync(DIST + 'type-options/index.html', '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Victory Dispensary</title><meta http-equiv="refresh" content="0; url=../"><link rel="canonical" href="../"></head><body><p><a href="../">Go to the Victory Dispensary home page.</a></p></body></html>');
 console.log(`built ${ROUTES.length} pages + 404 -> dist/`);

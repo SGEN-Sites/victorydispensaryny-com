@@ -1,17 +1,10 @@
 /* Victory Dispensary redesign v2, "Under the Lights". Tokens from the logo + the live Elementor kit (docs/DESIGN.md). */
-@font-face { font-family: 'Roboto Flex'; src: url(../fonts/roboto-flex.woff2) format('woff2'); font-weight: 100 1000; font-stretch: 25% 151%; font-style: oblique 0deg 10deg; font-display: swap; }
-@font-face { font-family: 'Roboto Slab'; src: url(../fonts/roboto-slab.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
-/* Type option B, Fast Break (Sofia Sans). The cut follows font-stretch, so the narrow widths the CSS already asks for get the black italic extra condensed */
+/* Type: Sofia Sans ("Fast Break"). The cut follows font-stretch, so the narrow widths the CSS asks for get the black italic extra condensed */
 @font-face { font-family: 'VD Sofia'; src: url(../fonts/sofia-xc-italic.woff2) format('woff2'); font-weight: 1 1000; font-stretch: 25% 62%; font-display: swap; size-adjust: 108%; }
 @font-face { font-family: 'VD Sofia'; src: url(../fonts/sofia-c.woff2) format('woff2'); font-weight: 1 1000; font-stretch: 63% 87%; font-display: swap; size-adjust: 108%; }
 @font-face { font-family: 'VD Sofia'; src: url(../fonts/sofia.woff2) format('woff2'); font-weight: 1 1000; font-stretch: 88% 151%; font-display: swap; size-adjust: 95%; }
 @font-face { font-family: 'VD Sofia Label'; src: url(../fonts/sofia-c.woff2) format('woff2'); font-weight: 1 1000; font-display: swap; size-adjust: 108%; }
 @font-face { font-family: 'VD Sofia Num'; src: url(../fonts/sofia-xc-italic.woff2) format('woff2'); font-weight: 1 1000; font-display: swap; size-adjust: 108%; }
-/* Type option C, Pinstripe (Alumni Sans, Alumni Sans Pinstripe, Instrument Sans) */
-@font-face { font-family: 'VD Lounge'; src: url(../fonts/alumni.woff2) format('woff2'); font-weight: 100 900; font-stretch: 25% 62%; font-display: swap; size-adjust: 120%; }
-@font-face { font-family: 'VD Lounge'; src: url(../fonts/instrument.woff2) format('woff2'); font-weight: 400 700; font-stretch: 63% 151%; font-display: swap; size-adjust: 90%; }
-@font-face { font-family: 'VD Lounge Label'; src: url(../fonts/instrument.woff2) format('woff2'); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; size-adjust: 95%; }
-@font-face { font-family: 'VD Pinstripe'; src: url(../fonts/alumni-pin.woff2) format('woff2'); font-weight: 100 900; font-display: swap; size-adjust: 120%; }
 @property --a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 
 :root {
@@ -20,9 +13,9 @@
   --line: rgba(252, 250, 246, .12); --line-2: rgba(252, 250, 246, .24);
   --green: #1CA022; --lit: #3FCB4A; --deep: #1F8C29; --lime: #9DC236; --gold: #FFCC00; --gold-2: #FDD420; --orange: #FB830F; --brown: #875921;
   --ring: linear-gradient(100deg, #3FCB4A 0%, #9DC236 42%, #FDD420 78%, #FFCC00 100%);
-  --f-d: 'Roboto Flex', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --f-s: 'Roboto Slab', Rockwell, Georgia, serif;
-  --f-n: 'Roboto Slab', Rockwell, Georgia, serif;
+  --f-d: 'VD Sofia', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --f-s: 'VD Sofia Label', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --f-n: 'VD Sofia Num', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --wrap: 1280px; --gut: clamp(16px, 4vw, 40px);
   --ease: cubic-bezier(.2, .7, .2, 1); --pop: cubic-bezier(.34, 1.56, .64, 1);
   --hdr: 72px; --bottom-stack: 0px;
@@ -32,7 +25,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: calc(var(--hdr) + 16px); }
+html { -webkit-text-size-adjust: 100%; font-synthesis-weight: none; scroll-behavior: smooth; scroll-padding-top: calc(var(--hdr) + 16px); }
 body { margin: 0; background: var(--ink); color: var(--bone); font: 400 1rem/1.6 var(--f-d); font-stretch: 100%; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: clip; }
 body::before { content: ''; position: fixed; inset: 0; z-index: -5; pointer-events: none;
   background: repeating-linear-gradient(90deg, rgba(63, 203, 74, .022) 0 140px, transparent 140px 280px), radial-gradient(120% 70% at 50% -10%, #0F2C18 0%, var(--ink) 62%); }
@@ -869,53 +862,6 @@ main:focus { outline: none; }
     .band { animation: band-bend linear both; animation-timeline: view(); animation-range: entry 0% cover 36%; }
   }
 }
-
-/* ---------- type options (preview). A is the default; html[data-font] switches the whole site */
-html[data-font="b"], .fo-b { --f-d: 'VD Sofia', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; --f-s: 'VD Sofia Label', system-ui, Arial, sans-serif; --f-n: 'VD Sofia Num', system-ui, Arial, sans-serif; }
-html[data-font="c"], .fo-c { --f-d: 'VD Lounge', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; --f-s: 'VD Lounge Label', system-ui, Arial, sans-serif; --f-n: 'VD Pinstripe', 'VD Lounge', sans-serif; }
-.fo-a { --f-d: 'Roboto Flex', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; --f-s: 'Roboto Slab', Rockwell, Georgia, serif; --f-n: 'Roboto Slab', Rockwell, Georgia, serif; }
-.fo-a, .fo-b, .fo-c { font-family: var(--f-d); }
-html[data-font], html[data-font] body { font-synthesis-weight: none; }
-html[data-font="c"] :is(.shead__num, .rule__n, .step__n, .why__n) { color: var(--gold); -webkit-text-stroke: 0; }
-html[data-font="c"] .shead__num { color: rgba(255, 204, 0, .8); }
-html[data-font="c"] .team__num { color: currentColor; -webkit-text-stroke: 0; }
-
-.fsw { position: fixed; left: 14px; bottom: calc(var(--bottom-stack, 0px) + 14px); z-index: 46; transition: bottom .45s var(--ease); }
-body.is-locked .fsw { display: none; }
-.fsw__btn { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(6, 17, 10, .92); color: var(--gold); box-shadow: inset 0 0 0 1px rgba(255, 204, 0, .45), 0 14px 30px -10px rgba(0, 0, 0, .8); font: 800 1rem/1 var(--f-s); cursor: pointer; transition: background .2s, color .2s; }
-.fsw__btn:hover, .fsw__btn[aria-expanded="true"] { background: var(--gold); color: var(--ink); }
-.fsw__p { position: absolute; left: 0; bottom: 56px; width: min(300px, calc(100vw - 28px)); padding: 14px; border-radius: 18px; background: rgba(6, 17, 10, .97); box-shadow: inset 0 0 0 1px var(--line-2), 0 30px 60px -20px rgba(0, 0, 0, .9); }
-.fsw__h { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 4px 4px; font: 700 .7rem/1 var(--f-s); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
-.fsw__h small { color: var(--dim); font-size: .62rem; letter-spacing: .1em; }
-.fsw__o { display: grid; gap: 5px; width: 100%; margin-top: 8px; padding: 11px 12px; border: 0; border-radius: 12px; background: rgba(252, 250, 246, .04); color: var(--bone); text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
-.fsw__o b { font-weight: 900; font-stretch: 36%; text-transform: uppercase; font-size: 1.55rem; line-height: .95; }
-.fsw__o small { color: var(--mute); font-size: .76rem; line-height: 1.3; }
-.fsw__o:hover { box-shadow: inset 0 0 0 1px var(--gold); }
-.fsw__o[aria-pressed="true"] { background: rgba(255, 204, 0, .08); box-shadow: inset 0 0 0 2px var(--gold); }
-.fsw__cmp { display: inline-flex; align-items: center; gap: 8px; margin: 12px 4px 2px; color: var(--gold); font-weight: 700; font-size: .84rem; }
-.fsw__cmp .ic { width: 16px; height: 16px; }
-
-.specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(12px, 1.6vw, 20px); }
-.spec { display: flex; flex-direction: column; gap: 14px; padding: clamp(22px, 2.2vw, 30px); border-radius: 24px; background: linear-gradient(170deg, rgba(28, 160, 34, .12), rgba(252, 250, 246, .02) 55%); box-shadow: inset 0 0 0 1px var(--line); }
-.spec.is-current { box-shadow: inset 0 0 0 2px var(--gold); }
-.spec__tag { font: 700 .72rem/1 var(--f-s); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
-.spec__name { font-weight: 900; font-stretch: 36%; text-transform: uppercase; font-size: clamp(2.4rem, 3.4vw, 3.2rem); line-height: .9; }
-.spec__fonts { color: var(--mute); font-size: .92rem; }
-.spec__stage { display: grid; gap: 14px; padding: 22px 0; border-block: 1px solid transparent; border-image: linear-gradient(90deg, transparent, var(--line-2) 15%, var(--line-2) 85%, transparent) 1; }
-.spec__row { display: flex; align-items: flex-end; gap: 14px; }
-.spec__num { flex: none; font: 900 4.4rem/.8 var(--f-n); color: transparent; -webkit-text-stroke: 1.5px var(--gold); }
-.fo-c .spec__num { color: var(--gold); -webkit-text-stroke: 0; }
-.spec__h { font-weight: 900; font-stretch: 34%; text-transform: uppercase; font-size: clamp(2.3rem, 3.2vw, 3.1rem); line-height: .86; }
-.spec__h span { color: var(--lit); }
-.spec__board { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
-.spec__board div { padding: 11px 12px; border-radius: 12px; background: rgba(252, 250, 246, .04); box-shadow: inset 0 0 0 1px var(--line); }
-.spec__board dt { font: 700 .62rem/1 var(--f-s); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
-.spec__board dd { margin: 7px 0 0; font: 800 1.2rem/1 var(--f-s); color: var(--gold); }
-.spec__body { color: var(--mute); }
-.spec__why { font-size: .96rem; }
-.spec .ctas { margin-top: auto; }
-@media (max-width: 1100px) { .specs { grid-template-columns: 1fr; max-width: 620px; margin-inline: auto; } }
-@media (max-width: 640px) { .spec { text-align: center; } .spec__row { justify-content: center; } .spec .ctas .btn { width: 100%; } }
 
 /* phone: category cards keep long names (CONCENTRATES) inside the column */
 @media (max-width: 640px) { .catcard { gap: 12px; padding: 14px 14px 14px 12px; } .catcard__med { width: 64px; height: 64px; } .catcard__txt b { overflow-wrap: break-word; } }

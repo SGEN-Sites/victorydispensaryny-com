@@ -340,27 +340,4 @@
     const subject = `${fd.get('topic')} · from ${fd.get('name')}`;
     location.href = `mailto:${f.dataset.mailto}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${fd.get('message')}\n\n${fd.get('name')}`)}`;
   }));
-
-  /* ---- type options (preview only). The inline head script applies a saved or ?font= choice before paint */
-  const curFont = () => root.getAttribute('data-font') || 'a';
-  const syncFont = () => {
-    const f = curFont();
-    $$('[data-fsw-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fswSet === f)));
-    $$('[data-spec]').forEach((c) => c.classList.toggle('is-current', c.dataset.spec === f));
-  };
-  $$('[data-fsw-set]').forEach((b) => b.addEventListener('click', () => {
-    const f = b.dataset.fswSet;
-    if (f === 'a') root.removeAttribute('data-font'); else root.setAttribute('data-font', f);
-    try { localStorage.setItem('vd-font', f); } catch (e) { /* private mode */ }
-    syncFont();
-  }));
-  const fsw = $('[data-fsw]');
-  if (fsw) {
-    const fbtn = $('[data-fsw-btn]', fsw), fpanel = $('.fsw__p', fsw);
-    const show = (on) => { fpanel.hidden = !on; fbtn.setAttribute('aria-expanded', String(on)); };
-    fbtn.addEventListener('click', () => show(fpanel.hidden));
-    d.addEventListener('click', (e) => { if (!fpanel.hidden && !e.target.closest('[data-fsw]')) show(false); });
-    d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !fpanel.hidden) { show(false); fbtn.focus(); } });
-  }
-  syncFont();
 })();
