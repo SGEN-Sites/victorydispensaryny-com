@@ -70,13 +70,28 @@
 .fx-prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; transform: scaleX(0); transform-origin: 0 50%;
   background: linear-gradient(90deg, rgba(255, 204, 0, .2), var(--gold) 70%, #FFF3BF); box-shadow: 0 0 10px rgba(255, 204, 0, .45); }
 
-/* ---- category tiles stand under their own downlight: dim until the pointer or keyboard focus switches it on */
-.podium__a { isolation: isolate; }
-.podium__a::before { content: ''; position: absolute; left: -10%; right: -10%; top: 0; height: 82%; z-index: -1; pointer-events: none; opacity: .3;
-  background: radial-gradient(46% 72% at 50% 0%, rgba(255, 232, 150, .34), rgba(255, 204, 0, .12) 42%, transparent 74%); transition: opacity .45s var(--ease); }
-.podium__a:hover::before, .podium__a:focus-visible::before { opacity: 1; }
-.fx .podium__a:hover::before, .fx .podium__a:focus-visible::before { animation: downOn .55s steps(1, end) both; }
-@keyframes downOn { 0% { opacity: .3; } 14% { opacity: 1; } 26% { opacity: .55; } 38%, 100% { opacity: 1; } }
+/* ---- the lineup reel (js/fx.js block 6). The category cards turn on a drum like a slot-machine reel. The script
+   writes each card's place on the drum (transform, opacity, --dim) every frame; this lays out the stage, dims the
+   cards that lean away, lights the card in front and blurs the cards along the spin while it moves */
+.fx .reel.is-reel { --reel-w: clamp(230px, 23vw, 310px); display: grid; grid-template-columns: calc(var(--reel-w) + 140px) minmax(0, 34rem); justify-content: center; align-items: center; gap: clamp(32px, 5vw, 88px); }
+.fx .reel.is-reel .reel__stage { position: relative; height: var(--reel-h, 640px); overflow: hidden;
+  -webkit-mask: linear-gradient(180deg, transparent, #000 17%, #000 83%, transparent); mask: linear-gradient(180deg, transparent, #000 17%, #000 83%, transparent); }
+.fx .reel.is-reel .reel__list { position: absolute; inset: 0; display: block; }
+.fx .reel.is-reel .reel__item { position: absolute; left: 50%; top: 50%; width: var(--reel-w); will-change: transform, opacity; }
+.fx .reel.is-reel .reel__card { background: linear-gradient(180deg, #13261a, #0a170f); }
+.fx .reel.is-reel .reel__card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #050e08; opacity: var(--dim, 0); pointer-events: none; }
+.fx .reel.is-reel .reel__item.is-front .reel__card { box-shadow: inset 0 0 0 1px rgba(255, 204, 0, .55), 0 34px 70px -30px rgba(255, 204, 0, .5); }
+.fx .reel.is-reel .reel__card::before { content: ''; position: absolute; left: -12%; right: -12%; top: -6%; height: 70%; z-index: -1; pointer-events: none; opacity: 0;
+  background: radial-gradient(46% 72% at 50% 0%, rgba(255, 232, 150, .3), rgba(255, 204, 0, .1) 42%, transparent 74%); transition: opacity .5s var(--ease); }
+.fx .reel.is-reel .reel__item.is-front .reel__card::before { opacity: 1; }
+.fx .reel.is-spinning .reel__item { filter: url(#reel-blur); }
+.reel__fx { position: absolute; width: 0; height: 0; overflow: hidden; }
+@media (max-width: 899px) {
+  .fx .reel.is-reel { --reel-w: min(62vw, 250px); grid-template-columns: 1fr; gap: 16px; }
+  .fx .reel.is-reel .reel__cap { text-align: center; }
+  .fx .reel.is-reel .reel__blurb { margin-inline: auto; }
+  .fx .reel.is-reel .reel__ctas, .fx .reel.is-reel .reel__ctrl { justify-content: center; }
+}
 
 /* ---- refractor parallel: on a fine pointer the hovered trading card's edge turns into a slow green-to-gold foil, and a
    soft foil band drifts across the photo with the pointer (the tilt code in site.js already writes --px and --py) */

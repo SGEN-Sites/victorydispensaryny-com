@@ -4,7 +4,7 @@ A redesign concept for **victorydispensaryny.com** (Victory Dispensary LLC, 3655
 This is a **preview**, not the live site. Every page is `noindex` and `robots.txt` disallows crawling.
 
 ## The concept: Under the Lights
-Bronx championship culture meets a premium after-hours lounge. The site reads like a night game: a dark pitch with turf stripes, gold floodlight beams, a stadium-program grid with jersey numerals ("SEC 02 · THE MENU"), a live scoreboard in the hero, a ribbon ticker, a category podium, trading-card product cards, and full-bleed team-banner bands (gold for deals, green for rewards) with curved edges. A cannabis leaf, echoing the leaf in Victory's logo, is the brand device: page-hero outlines, team-card watermark, potency meter, bullet marks and seal.
+Bronx championship culture meets a premium after-hours lounge. The site reads like a night game: a dark pitch with turf stripes, gold floodlight beams, a stadium-program grid with jersey numerals ("SEC 02 · THE MENU"), a live scoreboard in the hero, a ribbon ticker, a category reel, trading-card product cards, and full-bleed team-banner bands (gold for deals, green for rewards) with curved edges. A cannabis leaf, echoing the leaf in Victory's logo, is the brand device: page-hero outlines, team-card watermark, potency meter, bullet marks and seal.
 
 ## What the reforge changed
 - **Platform:** WordPress/Elementor removed. Static HTML, one CSS file and one JS file with zero dependencies (`assets/css/site.css`, `assets/js/site.js`). The motion layer is written in its own two files (`src/styles/fx.css`, `src/js/fx.js`) and bundled into those two, so it can be reviewed or taken out on its own.
@@ -36,7 +36,14 @@ Bronx championship culture meets a premium after-hours lounge. The site reads li
   - **Scoreboard:** the values flip in character by character like a split-flap board, and the menu count rolls in on odometer reels. Every value lands on the real text.
   - **Section headings:** they switch on letter by letter like banks of floodlights, each word flares gold, and the section's jersey numeral lights with them.
   - **"Why choose Victory" line:** it lights word by word as it scrolls past.
-  - **Category tiles:** each stands under its own downlight, which switches on under the pointer or keyboard focus.
+  - **Category reel:** the ten categories turn on a vertical reel, like a slot machine.
+    - Each card is a square product photo with the name and the item count below it, spaced apart from the photo.
+    - The card in front stands lit under its own downlight, and its caption sits beside it: number, name, count, a short line and a Shop button. The cards above and below lean away into the dark.
+    - Every few seconds the reel steps on, blurring along the spin and clicking into place.
+    - It waits while the pointer or keyboard focus is on it, while it is off screen and while the tab is hidden.
+    - Up, down and pause buttons, the arrow keys, or a click on the card above or below turn it by hand, and that stops the autoplay.
+    - On phones the caption sits under the reel.
+    - Under reduced motion, or without JavaScript, the same cards sit in a plain grid. All ten links stay in the page for screen readers.
   - **Trading cards:** a hovered card's edge turns into a slow green-to-gold refractor foil, and a foil band drifts across the photo.
   - **Buttons:** they lean toward the pointer, and outline buttons fill with gold from the side the pointer entered.
   - **Reading line:** a gold hairline under the header fills as the page is read.
@@ -52,6 +59,7 @@ Bronx championship culture meets a premium after-hours lounge. The site reads li
   - On those phones the pickup bar shows one full-width Shop now button instead of a store name cut down to "Vict…". Call, Directions and Hide stay.
   - Brands with four products or fewer show one centred row instead of a row that stops short.
   - The events calendar's day cells sit 8 px apart.
+- **Deals heading:** "Every Day Is Deal Day." keeps "Deal Day." together. It breaks as "Every Day Is / Deal Day." and never leaves "Day." alone on the second line. This applies to the home deals band and the Our deals page.
 
 ## Information architecture
 The new structure follows patterns common to leading cannabis retail and lifestyle sites: a shop-first nav with a category mega menu, type and brand entry points, a learn hub, a store hub, rewards and neighbourhood pages. Each new page is Victory-specific and built from Victory's own facts.

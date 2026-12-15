@@ -306,7 +306,7 @@ function rewardsBand(sec) {
 }
 function dealsBand(sec) {
   return `<section class="band band--gold" aria-labelledby="dl-t"><div class="band__rim" aria-hidden="true"></div><div class="band__bg" aria-hidden="true"></div>
-<div class="wrap band__in"><div class="band__copy rv">${kick('Deal day', sec)}<h2 class="band__t" id="dl-t">Every Day Is Deal Day.</h2><p class="band__lede">Discover limited-time savings across every category.</p>
+<div class="wrap band__in"><div class="band__copy rv">${kick('Deal day', sec)}<h2 class="band__t" id="dl-t">Every Day Is Deal&nbsp;Day.</h2><p class="band__lede">Discover limited-time savings across every category.</p>
 <div class="ctas">${btn(L('daily-deals/'), 'See our deals', { v: 'ink' })}${btn(F.shopDeals, 'Deals on the live menu', { v: 'ink-ghost', ext: true })}</div></div>
 <div class="band__art rv"><div class="band__photo">${photo('sparklers', { alt: '', sizes: '(max-width: 900px) 100vw, 42vw' })}</div>
 <svg class="seal" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="seal-p" d="M100 100m-74 0a74 74 0 1 1 148 0a74 74 0 1 1-148 0"/></defs><circle cx="100" cy="100" r="96"/><text><textPath href="#seal-p">EVERY DAY IS DEAL DAY · EVERY DAY IS DEAL DAY ·</textPath></text><use href="#i-v" x="70" y="70" width="60" height="60"/></svg></div></div></section>`;
@@ -368,7 +368,12 @@ function home() {
 
 <section class="sec" id="lineup"><div class="wrap">
 ${shead({ sec: 1, k: 'The lineup', t: 'Pick your category.', lede: `${PRODUCTS.length} products from Victory’s live menu, sorted the way you shop. Every tile opens a full menu with filters.` })}
-<ol class="podium">${CATS.map((c, i) => `<li class="podium__item rv" style="--i:${i}"><a class="podium__a" href="${L(`shop/${c.slug}/`)}" data-tilt><span class="podium__med">${med(c)}</span><span class="podium__label">${c.label}</span><span class="podium__count"><b>${c.count}</b> items</span></a></li>`).join('')}</ol>
+<div class="reel rv" data-reel>
+<div class="reel__stage" data-reel-stage><ol class="reel__list" aria-label="Categories">${CATS.map((c) => `<li class="reel__item" data-blurb="${esc(c.blurb)}"><a class="reel__card" href="${L(`shop/${c.slug}/`)}"><span class="reel__ph">${med(c)}</span><span class="reel__txt"><span class="reel__name">${c.label}</span><span class="reel__count"><b>${c.count}</b> items</span></span></a></li>`).join('')}</ol></div>
+<div class="reel__cap" data-reel-cap hidden><div class="reel__info" data-reel-info><p class="reel__num" aria-hidden="true"><b data-reel-n>01</b> / ${String(CATS.length).padStart(2, '0')}</p><p class="reel__title" data-reel-title>${CATS[0].label}</p><p class="reel__meta"><b data-reel-count>${CATS[0].count}</b> items on the menu</p><p class="reel__blurb" data-reel-blurb>${esc(CATS[0].blurb)}</p></div>
+<div class="ctas reel__ctas"><a class="btn btn--primary" href="${L(`shop/${CATS[0].slug}/`)}" data-reel-go><span data-reel-go-t>Shop ${CATS[0].label}</span>${ic('arrow')}</a></div>
+<div class="reel__ctrl"><button class="reel__btn reel__btn--up" type="button" data-reel-prev aria-label="Previous category">${ic('chev')}</button><button class="reel__btn" type="button" data-reel-next aria-label="Next category">${ic('chev')}</button><button class="reel__btn" type="button" data-reel-play aria-pressed="false" aria-label="Pause the category reel">${ic('pause', 'is-pause')}${ic('play', 'is-play')}</button></div></div>
+</div>
 </div></section>
 
 <section class="sec sec--menu"><div class="wrap">
@@ -435,7 +440,7 @@ function dealsPage() {
 ${shead({ k: 'Deal day', t: 'Smart savings, backed by knowledge – quality cannabis at a better value every day.', lede: 'Deals live on the menu and change often. Pick a category, then check the live menu for today’s prices.' })}
 ${catStrip()}
 <p class="center-cta">${btn(F.shopDeals, 'Today’s deals on the live menu', { ext: true })}</p></div></section>${rewardsBand()}`;
-  sourcePage('daily-deals/', 'daily-deals.html', { k: 'Our deals', crumb: 'Our deals', line: 'Every Day Is Deal Day.', sub: 'Discover limited-time savings across every category.', img: 'sparklers', ctas: btn(F.shopDeals, 'Shop today’s deals', { ext: true }) + btn(L('shop/'), 'Browse the menu', { v: 'ghost' }) }, mod, '', /<(h[2-4]|p)>\s*View Our Latest Deals/);
+  sourcePage('daily-deals/', 'daily-deals.html', { k: 'Our deals', crumb: 'Our deals', line: 'Every Day Is Deal&nbsp;Day.', sub: 'Discover limited-time savings across every category.', img: 'sparklers', ctas: btn(F.shopDeals, 'Shop today’s deals', { ext: true }) + btn(L('shop/'), 'Browse the menu', { v: 'ghost' }) }, mod, '', /<(h[2-4]|p)>\s*View Our Latest Deals/);
 }
 
 function eventsPage() {
