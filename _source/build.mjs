@@ -281,7 +281,6 @@ function phero({ k, h1, line = '', sub = '', img = 'floodlights', ctas = '', tra
   const h = h1.includes(' | ') ? h1.split(' | ').map((s, i) => `<span class="h1__${i ? 'b' : 'a'}">${esc(s)}</span>`).join('<span class="h1__pipe"> | </span>') : esc(h1);
   return `<section class="phero lit${small ? ' phero--sm' : ''}">
 <div class="phero__bg" data-depth="0.18">${photo(img, { alt: '', eager: true })}</div><div class="phero__shade" aria-hidden="true"></div>
-<svg class="phero__v" data-depth="-0.1" aria-hidden="true"><use href="#i-v"/></svg>
 <div class="wrap phero__in">${trail.length ? crumbs(trail) : ''}${kick(k)}<h1 class="phero__h1">${h}</h1>${line ? `<p class="phero__line">${line}</p>` : ''}${sub ? `<p class="phero__sub">${sub}</p>` : ''}${ctas ? `<div class="ctas">${ctas}</div>` : ''}</div></section>`;
 }
 function shopHead({ k, h1, lede, trail, art = '' }) {
