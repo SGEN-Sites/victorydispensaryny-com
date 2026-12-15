@@ -296,6 +296,37 @@
     links.forEach((a) => a.addEventListener('click', () => { if (small.matches) toc.open = false; }));
   }
 
+  /* ---- long-form pages: a long passage folds to a few lines behind "Keep reading" (without this script it all shows) */
+  $$('[data-clamp]').forEach((txt) => {
+    const btn = txt.nextElementSibling; if (!btn || !btn.hasAttribute('data-clamp-btn')) return;
+    const lh = parseFloat(getComputedStyle(txt).lineHeight) || 27, max = Math.round(lh * (+txt.dataset.clamp || 6));
+    if (txt.scrollHeight < max * 1.45) return;
+    const lab = btn.querySelector('span');
+    txt.classList.add('is-clamp'); txt.style.maxHeight = max + 'px'; btn.hidden = false;
+    const set = (on) => {
+      btn.setAttribute('aria-expanded', String(on)); lab.textContent = on ? 'Show less' : 'Keep reading';
+      if (on) {
+        txt.classList.add('is-open'); txt.style.maxHeight = txt.scrollHeight + 'px';
+        const done = () => { if (txt.classList.contains('is-open')) txt.style.maxHeight = 'none'; };
+        if (reduce) done(); else setTimeout(done, 600);
+      } else {
+        txt.style.maxHeight = txt.scrollHeight + 'px'; void txt.offsetHeight;
+        txt.classList.remove('is-open'); txt.style.maxHeight = max + 'px';
+        const card = txt.closest('.ed__sec, .ed__intro');
+        if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+      }
+    };
+    btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+    // a link reached with Tab inside the folded part opens the passage, so focus never lands out of sight
+    txt.addEventListener('focusin', () => { if (!txt.classList.contains('is-open')) set(true); });
+  });
+
+  /* ---- strain-type picker: the panel under the mouse or keyboard focus opens and stays open */
+  $$('[data-tacc]').forEach((row) => {
+    const ps = $$('.tacc__p', row), open = (p) => ps.forEach((x) => x.classList.toggle('is-open', x === p));
+    ps.forEach((p) => { p.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') open(p); }); p.addEventListener('focus', () => open(p)); });
+  });
+
   /* ---- events calendar (the live site's calendar has no events posted) */
   const cal = $('[data-cal]');
   if (cal) {

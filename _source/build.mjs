@@ -96,11 +96,17 @@ const GRAD = {
   sparklers: 'Friends gathered under string lights at night, sparklers in hand',
   wetcourt: 'AI-generated image: an empty outdoor basketball court after rain, lit by park lamps',
   bundle: 'AI-generated image: one product from each category set out together on a wooden table at night, under string lights',
+  'type-indica': 'AI-generated image: a dense purple and green cannabis flower bud on a wooden table at night',
+  'type-sativa': 'AI-generated image: a tall, light green cannabis flower bud with orange pistils on a wooden table at night',
+  'type-hybrid': 'AI-generated image: a green and violet cannabis flower bud with orange pistils on a wooden table at night',
+  'type-cbd': 'AI-generated image: a light green hemp flower bud beside a small dropper bottle on a wooden table at night',
 };
+// the AI-generated images (labelled in their alt text, data-ai and the footer); the rest are graded stock photos
+const GEN = new Set(['wetcourt', 'bundle', 'type-indica', 'type-sativa', 'type-hybrid', 'type-cbd']);
 function photo(n, { cls = '', sizes = '100vw', eager = false, alt } = {}) {
   const [w, h] = dims(SRC + `assets/img/g-${n}-1920.webp`);
   const a = alt === undefined ? GRAD[n] : alt;
-  return `<img${cls ? ` class="${cls}"` : ''} src="${I(`g-${n}-1200.webp`)}" srcset="${[720, 1200, 1920].map((x) => `${I(`g-${n}-${x}.webp`)} ${x}w`).join(', ')}" sizes="${sizes}" width="${w}" height="${h}" alt="${esc(a)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" data-ai="${n === 'wetcourt' || n === 'bundle' ? 'generated' : 'graded'}">`;
+  return `<img${cls ? ` class="${cls}"` : ''} src="${I(`g-${n}-1200.webp`)}" srcset="${[720, 1200, 1920].map((x) => `${I(`g-${n}-${x}.webp`)} ${x}w`).join(', ')}" sizes="${sizes}" width="${w}" height="${h}" alt="${esc(a)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" data-ai="${GEN.has(n) ? 'generated' : 'graded'}">`;
 }
 function med(c) {
   if (c.med) { const [w, h] = dims(SRC + 'assets/img/' + c.med); return `<img src="${I(c.med)}" width="${w}" height="${h}" alt="" loading="lazy" decoding="async">`; }
@@ -241,7 +247,7 @@ ${col('Victory', [['about-us/', 'About us'], ['daily-deals/', 'Our deals'], ['re
 <div class="wrap ftr__legal">
 <p class="ftr__lic">${F.legal} · Conditional Adult-Use Retail Dispensary (${F.program}) · NYS license ${F.license}</p>
 <p class="ftr__warn">${esc(WARNING)}</p>
-<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court and the product bundle on the table are AI-generated.</p>
+<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court, the product bundle on the table and the strain-type flower close-ups are AI-generated.</p>
 <p class="ftr__links"><span>© 2026 Victory Dispensary</span><a href="${L('privacy-policy/')}">Privacy policy</a><a href="${L('terms-of-service/')}">Terms of service</a><a href="${L('sitemap/')}">Site map</a></p>
 </div>
 <div class="ftr__fin" data-finale aria-hidden="true"><span class="ftr__word" data-word="Victory">Victory</span></div></footer>`;
@@ -287,13 +293,35 @@ function phero({ k, h1, line = '', sub = '', img = 'floodlights', ctas = '', tra
 function shopHead({ k, h1, lede, trail, art = '' }) {
   return `<section class="shophead lit"><div class="wrap shophead__in">${crumbs(trail)}<div class="shophead__row"><div>${kick(k)}<h1 class="shophead__h1">${esc(h1)}</h1>${lede ? `<p class="shophead__lede">${lede}</p>` : ''}</div>${art ? `<div class="shophead__art" aria-hidden="true">${art}</div>` : ''}</div></div></section>`;
 }
+// long-form pages: every section is a numbered chapter card. A long passage folds to a few lines behind "Keep reading"
+// (site.js; without the script everything shows). A section with two or more h3 sub-sections lists them as an accordion
+// under its opening text, and a list of short items becomes a two-column checklist. Every word stays in the page.
+function edText(html) {
+  return fill(html).replace(/<ul>([\s\S]*?)<\/ul>/g, (m, inner) => {
+    if (/<[uo]l[\s>]/.test(inner)) return m;
+    const items = [...inner.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((x) => x[1].replace(/<[^>]+>/g, '').trim());
+    return items.length >= 3 && items.every((t) => t.length <= 90) ? `<ul class="ticks">${inner}</ul>` : m;
+  });
+}
+const more = (id) => `<button class="ed__more" type="button" aria-expanded="false" aria-controls="${id}" data-clamp-btn hidden><span>Keep reading</span>${ic('chev')}</button>`;
+function edSection(s, i, numbered) {
+  const h = edText(s.html), parts = h.split(/(?=<h3[\s>])/);
+  const subs = parts.length > 2 ? parts.slice(1).map((x) => x.match(/^<h3[^>]*>([\s\S]*?)<\/h3>([\s\S]*)$/)) : [];
+  const fold = subs.length > 0 && subs.every((m) => m && m[2].trim());
+  const lead = fold ? parts[0] : h, tid = `${s.id}-txt`;
+  return `<section class="ed__sec" id="${s.id}"><div class="ed__hd">${numbered ? `<span class="ed__num" aria-hidden="true">${pad(i + 1)}</span>` : ''}<h2>${esc(s.h2)}</h2></div>`
+    + (lead.trim() ? (numbered ? `<div class="ed__txt" id="${tid}" data-clamp="6">${lead}</div>${more(tid)}` : `<div class="ed__txt">${lead}</div>`) : '')
+    + (fold ? `<div class="ed__subs">${subs.map((m) => `<details class="ed__sub"><summary><h3 class="ed__subh">${m[1]}</h3>${ic('chev', 'ed__chev')}</summary><div class="ed__subb">${m[2]}</div></details>`).join('')}</div>` : '')
+    + '</section>';
+}
+let edN = 0;
 function editorial(b, { toc = true } = {}) {
   const ids = new Set();
   const secs = b.sections.map((s) => { let id = slugify(s.h2).slice(0, 64) || 'section'; while (ids.has(id)) id += '-2'; ids.add(id); return { ...s, id }; });
-  const withToc = toc && secs.length > 2;
+  const withToc = toc && secs.length > 2, iid = `ed-intro-${++edN}`;
   return `<div class="wrap ed${withToc ? '' : ' ed--solo'}">
-${withToc ? `<aside class="ed__toc"><details class="toc" open data-toc><summary>On this page <small>${secs.length} sections</small>${ic('chev')}</summary><ol>${secs.map((s) => `<li><a href="#${s.id}">${esc(s.h2)}</a></li>`).join('')}</ol></details></aside>` : ''}
-<div class="ed__body prose">${b.intro ? `<div class="ed__intro">${fill(b.intro)}</div>` : ''}${secs.map((s) => `<section class="ed__sec" id="${s.id}"><h2>${esc(s.h2)}</h2>${fill(s.html)}</section>`).join('')}</div></div>`;
+${withToc ? `<aside class="ed__toc"><details class="toc" open data-toc><summary>On this page <small>${secs.length} sections</small>${ic('chev')}</summary><ol>${secs.map((s, i) => `<li><a href="#${s.id}"><span>${pad(i + 1)}</span>${esc(s.h2)}</a></li>`).join('')}</ol></details></aside>` : ''}
+<div class="ed__body prose">${b.intro ? `<div class="ed__intro">${secs.length > 1 ? `<div class="ed__txt" id="${iid}" data-clamp="7">${fill(b.intro)}</div>${more(iid)}` : `<div class="ed__txt">${fill(b.intro)}</div>`}</div>` : ''}${secs.map((s, i) => edSection(s, i, secs.length > 1)).join('')}</div></div>`;
 }
 const learnCard = (h, t, s, img, cls = '') => `<a class="lcard${cls ? ' ' + cls : ''} rv" href="${L(h)}"><span class="lcard__ph">${photo(img, { alt: '', sizes: '(max-width: 700px) 100vw, 33vw' })}</span><span class="lcard__txt"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span>${ic('arrow', 'lcard__go')}</a>`;
 
@@ -344,6 +372,12 @@ function homeSource() {
 
 // the category lineup (js/fx.js block 6 runs it). The home page uses h, the horizontal ring the owner picked from three
 // formats; the script still knows v (a vertical reel) and rail (a sideways shelf that snaps). Without the script it is a plain grid of cards.
+// the strain-type picker: a row of photo panels where the open one follows the pointer and keyboard focus (site.js),
+// and compact photo bands on phones. Panel photos are AI-generated and labelled.
+function teams() {
+  return `<div class="tacc" data-tacc>${TYPES.map((t, i) => { const n = PRODUCTS.filter((p) => p.type === t.slug).length, lab = typeLabel(t.slug);
+    return `<a class="tacc__p tacc__p--${t.slug}${i ? '' : ' is-open'}" href="${L(`shop/${t.slug}/`)}" aria-label="${lab}: ${n} items on the menu"><span class="tacc__ph">${photo(`type-${t.slug}`, { sizes: '(max-width: 760px) 100vw, 52vw' })}</span><span class="tacc__body"><span class="tacc__n"><b>${n}</b> items on the menu</span><span class="tacc__label">${lab}</span><span class="tacc__go">Shop ${lab}${ic('arrow')}</span></span>${ic('arrow', 'tacc__arr')}</a>`; }).join('')}</div>`;
+}
 function lineup(mode = 'h') {
   const c0 = CATS[0];
   return `<div class="reel reel--${mode} rv" data-reel="${mode}">
@@ -358,7 +392,6 @@ function home() {
   R = '';
   const src = homeSource(); const m = meta('index.html');
   const tabs = ['flower', 'pre-rolls', 'vapes', 'edibles', 'concentrates', 'beverages'].map(catOf);
-  const tcount = (t) => PRODUCTS.filter((p) => p.type === t).length;
   const marq = CATS.map((c) => `<a href="${L(`shop/${c.slug}/`)}">${c.label}</a>${ic('v')}`).join('');
   const main = `
 <section class="hero lit" data-hero>
@@ -395,7 +428,7 @@ ${dealsBand(3)}
 
 <section class="sec sec--teams lit lit--r"><div class="sec__bg" aria-hidden="true" data-depth="0.12">${photo('floodlights', { alt: '' })}</div><div class="wrap">
 ${shead({ sec: 4, k: 'Pick your team', t: 'Indica, sativa, hybrid or CBD.', lede: 'The menu labels products by type. A label describes the plant’s lineage, not a promised effect: how a product feels depends on the person, the dose and the format.' })}
-<div class="teams">${TYPES.map((t) => `<a class="team team--${t.slug}" href="${L(`shop/${t.slug}/`)}" data-tilt><span class="team__num" data-count="${tcount(t.slug)}">${tcount(t.slug)}</span><span class="team__label">${typeLabel(t.slug)}</span><span class="team__meta">items on the menu</span>${ic('arrow', 'team__go')}</a>`).join('')}</div>
+${teams()}
 <p class="center-cta">${btn(L('strain-guide/'), 'Open the strain guide', { v: 'ghost' })}</p>
 </div></section>
 
@@ -502,7 +535,7 @@ function shopHub() {
   const topBrands = [...BRANDS].filter((b) => b.slug !== 'other').sort((a, b) => b.items.length - a.items.length).slice(0, 12);
   const main = shopHead({ k: 'Shop', h1: 'Shop the Victory menu', lede: `${PRODUCTS.length} products from the live menu, sorted by category. Open any product for the details, then add it to your cart on the live menu for in-store pickup.`, trail: [['Shop']] })
     + `<section class="sec sec--tight"><div class="wrap"><ul class="cats">${CATS.map((c) => `<li class="rv"><a class="catcard" href="${L(`shop/${c.slug}/`)}" data-tilt><span class="catcard__med">${med(c)}</span><span class="catcard__txt"><b>${c.label}</b><small>${c.count} items · from $${priceFrom(c)}</small><span>${c.blurb}</span></span>${ic('arrow', 'catcard__go')}</a></li>`).join('')}</ul></div></section>
-<section class="sec"><div class="wrap">${shead({ k: 'Shop by type', t: 'Pick your team.' })}<div class="teams">${TYPES.map((t) => { const n = PRODUCTS.filter((p) => p.type === t.slug).length; return `<a class="team team--${t.slug}" href="${L(`shop/${t.slug}/`)}" data-tilt><span class="team__num">${n}</span><span class="team__label">${typeLabel(t.slug)}</span><span class="team__meta">items on the menu</span>${ic('arrow', 'team__go')}</a>`; }).join('')}</div></div></section>
+<section class="sec"><div class="wrap">${shead({ k: 'Shop by type', t: 'Pick your team.' })}${teams()}</div></section>
 <section class="sec"><div class="wrap">${shead({ k: 'Brands', t: 'On the roster.', lede: `${BRANDS.filter((b) => b.slug !== 'other').length} brands on the menu. The most stocked:` })}
 <ul class="brandgrid">${topBrands.map((b) => `<li class="rv"><a class="brandtile" href="${L(`brands/${b.slug}/`)}"><span class="brandtile__ph">${pimg(b.items[0])}</span><b>${esc(b.name)}</b><small>${b.items.length} items</small></a></li>`).join('')}</ul>
 <p class="center-cta">${btn(L('brands/'), 'All brands A to Z', { v: 'ghost' })}${btn(F.shop, 'Open the live menu', { ext: true })}</p>${asOfNote()}</div></section>`;
