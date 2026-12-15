@@ -342,9 +342,9 @@ function homeSource() {
   return { ...b, why: { line: why[0], items: [0, 1, 2, 3].map((i) => [why[1 + i * 2], why[2 + i * 2]]) } };
 }
 
-// the category lineup, one component in three formats (js/fx.js block 6 runs it): v = a vertical reel (the home page),
-// h = the same reel on its side, rail = a sideways shelf that snaps. Without the script it is a plain grid of cards.
-function lineup(mode = 'v') {
+// the category lineup (js/fx.js block 6 runs it). The home page uses h, the horizontal ring the owner picked from three
+// formats; the script still knows v (a vertical reel) and rail (a sideways shelf that snaps). Without the script it is a plain grid of cards.
+function lineup(mode = 'h') {
   const c0 = CATS[0];
   return `<div class="reel reel--${mode} rv" data-reel="${mode}">
 <div class="reel__stage" data-reel-stage><ol class="reel__list" aria-label="Categories">${CATS.map((c) => `<li class="reel__item" data-blurb="${esc(c.blurb)}"><a class="reel__card" href="${L(`shop/${c.slug}/`)}"><span class="reel__ph">${med(c)}</span><span class="reel__txt"><span class="reel__name">${c.label}</span><span class="reel__count"><b>${c.count}</b> items</span></span></a></li>`).join('')}</ol></div>
@@ -352,19 +352,6 @@ function lineup(mode = 'v') {
 <div class="ctas reel__ctas"><a class="btn btn--primary" href="${L(`shop/${c0.slug}/`)}" data-reel-go><span data-reel-go-t>Shop ${c0.label}</span>${ic('arrow')}</a></div>
 <div class="reel__ctrl"><button class="reel__btn reel__btn--prev" type="button" data-reel-prev aria-label="Previous category">${ic('chev')}</button><button class="reel__btn reel__btn--next" type="button" data-reel-next aria-label="Next category">${ic('chev')}</button><button class="reel__btn" type="button" data-reel-play aria-pressed="false" aria-label="Pause the category reel">${ic('pause', 'is-pause')}${ic('play', 'is-play')}</button></div></div>
 </div>`;
-}
-
-// preview only: the three lineup formats side by side, for the owner to pick one (noindex like every page; not in the site map)
-function lineupOptions() {
-  at('lineup-options/');
-  const fmts = [
-    ['v', 'Format A', 'Vertical reel.', 'The cards turn on a drum from top to bottom, and the caption sits beside the card in front. This is the format on the home page now.'],
-    ['h', 'Format B', 'Horizontal ring.', 'The same reel turned on its side. The cards turn left to right around a ring, with the caption under the card in front. A swipe or a drag turns it.'],
-    ['rail', 'Format C', 'Snap rail.', 'A flat shelf of cards that scrolls sideways and snaps each card to the middle. Phones swipe it, a mouse drags it and the arrows step it.'],
-  ];
-  const main = shopHead({ k: 'Preview', h1: 'Category carousel options', lede: 'Three formats for the category lineup on the home page, with the same ten cards in each. Pick one and it goes on the home page.', trail: [['Category carousel options']] })
-    + fmts.map(([m, k, h, lede], i) => `<section class="sec" id="format-${'abc'[i]}"><div class="wrap">${shead({ sec: i + 1, k, t: h, lede })}${lineup(m)}</div></section>`).join('\n');
-  write('lineup-options/', layout({ route: 'lineup-options/', title: 'Category Carousel Options | Victory Dispensary', desc: 'Three formats for the category lineup on the Victory Dispensary home page preview.', main, cls: 'pg-list' }));
 }
 
 function home() {
@@ -836,11 +823,14 @@ aboutPage(); dealsPage(); eventsPage(); educationPage(); articlePages(); legalPa
 shopHub(); categoryPages(); productPages(); brandPages();
 strainGuide(); productGuide(); rulesPage(); firstVisit(); faqPage();
 visitPage(); pickupPage(); rewardsPage(); communityPage(); partnerPage(); contactPage(); areaPages();
-lineupOptions(); sitemapPage(); notFound();
+sitemapPage(); notFound();
 // an earlier preview used /loyalty/; forward it to /rewards/ (not listed in the sitemap)
 fs.mkdirSync(DIST + 'loyalty', { recursive: true });
 fs.writeFileSync(DIST + 'loyalty/index.html', '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Rewards | Victory Dispensary</title><meta http-equiv="refresh" content="0; url=../rewards/"><link rel="canonical" href="../rewards/"></head><body><p><a href="../rewards/">Victory Rewards has moved here.</a></p></body></html>');
 // the type comparison page used to choose the font; forward it home
 fs.mkdirSync(DIST + 'type-options', { recursive: true });
 fs.writeFileSync(DIST + 'type-options/index.html', '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Victory Dispensary</title><meta http-equiv="refresh" content="0; url=../"><link rel="canonical" href="../"></head><body><p><a href="../">Go to the Victory Dispensary home page.</a></p></body></html>');
+// the carousel comparison page used to choose the lineup format; forward it to the lineup on the home page
+fs.mkdirSync(DIST + 'lineup-options', { recursive: true });
+fs.writeFileSync(DIST + 'lineup-options/index.html', '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Victory Dispensary</title><meta http-equiv="refresh" content="0; url=../#lineup"><link rel="canonical" href="../"></head><body><p><a href="../#lineup">See the category lineup on the home page.</a></p></body></html>');
 console.log(`built ${ROUTES.length} pages + 404 -> dist/`);

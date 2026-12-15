@@ -38,16 +38,15 @@ Bronx championship culture meets a premium after-hours lounge. The site reads li
   - **Scoreboard:** the values flip in character by character like a split-flap board, and the menu count rolls in on odometer reels. Every value lands on the real text.
   - **Section headings:** they switch on letter by letter like banks of floodlights, each word flares gold, and the section's jersey numeral lights with them.
   - **"Why choose Victory" line:** it lights word by word as it scrolls past.
-  - **Category reel:** the ten categories turn on a vertical reel, like a slot machine.
+  - **Category ring:** the ten categories turn on a horizontal ring.
     - Each card is a square product photo with the name and the item count below it, spaced apart from the photo.
-    - The card in front stands lit under its own downlight, and its caption sits beside it: number, name, count, a short line and a Shop button. The cards above and below lean away into the dark.
-    - Every few seconds the reel steps on, blurring along the spin and clicking into place.
+    - The card in front stands lit under its own downlight, and its caption sits under the ring: number, a short line and a Shop button. The cards to either side lean away into the dark.
+    - Every few seconds the ring steps on, blurring along the spin and clicking into place.
     - It waits while the pointer or keyboard focus is on it, while it is off screen and while the tab is hidden.
-    - Up, down and pause buttons, the arrow keys, or a click on the card above or below turn it by hand, and that stops the autoplay.
-    - On phones the caption sits under the reel.
+    - Previous, next and pause buttons, the arrow keys, a swipe or a drag, or a click on a card beside the front one turn it by hand, and that stops the autoplay.
     - Under reduced motion, or without JavaScript, the same cards sit in a plain grid. All ten links stay in the page for screen readers.
-    - Clicking a card beside the front one turns the reel to it and stays on the page, however slowly the click is made. Only the front card opens its menu.
-    - Two more formats for this lineup are on a preview page, `/lineup-options/`, with the same ten cards. One is a horizontal ring: the reel turned on its side, with the caption under the front card, turned by a swipe or a drag. The other is a snap rail: a flat shelf that scrolls sideways and snaps each card to the middle, with a progress bar. The home page keeps the vertical reel until one is picked.
+    - Clicking a card beside the front one turns the ring to it and stays on the page, however slowly the click is made. Only the front card opens its menu.
+    - The owner picked this ring from three formats tried on a preview page: a vertical reel, this horizontal ring and a snap rail. That page, `/lineup-options/`, now forwards to the lineup on the home page.
   - **Trading cards:** a hovered card's edge turns into a slow green-to-gold refractor foil, and a foil band drifts across the photo.
   - **Buttons:** they lean toward the pointer, and outline buttons fill with gold from the side the pointer entered.
   - **Reading line:** a gold hairline under the header fills as the page is read.
@@ -97,4 +96,4 @@ The new structure follows patterns common to leading cannabis retail and lifesty
 These need content only Victory holds: careers, press, customer reviews, an accessibility statement and delivery ordering.
 
 ## Build
-`node src/build.mjs` writes `dist/`: 398 pages including the 404, plus the two forwarding pages. It bundles `styles/fx.css` after `styles/site.css` and `js/fx.js` after `js/site.js`. `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.
+`node src/build.mjs` writes `dist/`: 397 pages including the 404, plus three forwarding pages. It bundles `styles/fx.css` after `styles/site.css` and `js/fx.js` after `js/site.js`. `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.
