@@ -333,7 +333,7 @@ main:focus { outline: none; }
 
 /* banner bands (the two anchored moments) */
 @property --dip { syntax: '<length>'; inherits: true; initial-value: 0px; }
-.band { --dip-max: clamp(26px, 4.2vw, 64px); --dip: var(--dip-max); position: relative; isolation: isolate; padding: calc(var(--dip-max) + clamp(60px, 6.4vw, 96px)) 0 calc(var(--dip-max) + clamp(48px, 5.6vw, 84px)); }
+.band { --dip-max: clamp(26px, 4.2vw, 64px); --dip: var(--dip-max); position: relative; isolation: isolate; overflow-x: clip; padding: calc(var(--dip-max) + clamp(60px, 6.4vw, 96px)) 0 calc(var(--dip-max) + clamp(48px, 5.6vw, 84px)); }
 .band::before { content: ''; position: absolute; left: 0; right: 0; top: -140px; bottom: -140px; z-index: -3; pointer-events: none; background: radial-gradient(58% 104px at 50% calc(140px + var(--dip)), var(--halo), transparent), radial-gradient(58% 104px at 50% calc(100% - 140px), var(--halo), transparent); }
 .band__bg, .band__rim { position: absolute; inset: 0; pointer-events: none; clip-path: polygon(0% 0, 5% calc(var(--dip) * 0.19), 10% calc(var(--dip) * 0.36), 15% calc(var(--dip) * 0.51), 20% calc(var(--dip) * 0.64), 25% calc(var(--dip) * 0.75), 30% calc(var(--dip) * 0.84), 35% calc(var(--dip) * 0.91), 40% calc(var(--dip) * 0.96), 45% calc(var(--dip) * 0.99), 50% var(--dip), 55% calc(var(--dip) * 0.99), 60% calc(var(--dip) * 0.96), 65% calc(var(--dip) * 0.91), 70% calc(var(--dip) * 0.84), 75% calc(var(--dip) * 0.75), 80% calc(var(--dip) * 0.64), 85% calc(var(--dip) * 0.51), 90% calc(var(--dip) * 0.36), 95% calc(var(--dip) * 0.19), 100% 0, 100% calc(100% - var(--dip)), 95% calc(100% - var(--dip) * 0.81), 90% calc(100% - var(--dip) * 0.64), 85% calc(100% - var(--dip) * 0.49), 80% calc(100% - var(--dip) * 0.36), 75% calc(100% - var(--dip) * 0.25), 70% calc(100% - var(--dip) * 0.16), 65% calc(100% - var(--dip) * 0.09), 60% calc(100% - var(--dip) * 0.04), 55% calc(100% - var(--dip) * 0.01), 50% 100%, 45% calc(100% - var(--dip) * 0.01), 40% calc(100% - var(--dip) * 0.04), 35% calc(100% - var(--dip) * 0.09), 30% calc(100% - var(--dip) * 0.16), 25% calc(100% - var(--dip) * 0.25), 20% calc(100% - var(--dip) * 0.36), 15% calc(100% - var(--dip) * 0.49), 10% calc(100% - var(--dip) * 0.64), 5% calc(100% - var(--dip) * 0.81), 0% calc(100% - var(--dip))); }
 .band__bg { z-index: -1; }
@@ -512,7 +512,7 @@ main:focus { outline: none; }
 /* shop hub */
 .cats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .cats li { display: flex; }
-.catcard { flex: 1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; padding: 16px 20px 16px 16px; border-radius: 20px; text-decoration: none; background: linear-gradient(160deg, rgba(252, 250, 246, .055), rgba(252, 250, 246, .015)); box-shadow: inset 0 0 0 1px var(--line); }
+.catcard { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 16px 20px 16px 16px; border-radius: 20px; text-decoration: none; background: linear-gradient(160deg, rgba(252, 250, 246, .055), rgba(252, 250, 246, .015)); box-shadow: inset 0 0 0 1px var(--line); }
 .catcard:hover { box-shadow: inset 0 0 0 1px rgba(255, 204, 0, .5); }
 .catcard__med { width: 88px; height: 88px; border-radius: 50%; overflow: hidden; background: linear-gradient(#fff, #fff) padding-box, var(--ring) border-box; border: 3px solid transparent; }
 .catcard__med img { width: 100%; height: 100%; object-fit: cover; }
@@ -916,3 +916,6 @@ body.is-locked .fsw { display: none; }
 .spec .ctas { margin-top: auto; }
 @media (max-width: 1100px) { .specs { grid-template-columns: 1fr; max-width: 620px; margin-inline: auto; } }
 @media (max-width: 640px) { .spec { text-align: center; } .spec__row { justify-content: center; } .spec .ctas .btn { width: 100%; } }
+
+/* phone: category cards keep long names (CONCENTRATES) inside the column */
+@media (max-width: 640px) { .catcard { gap: 12px; padding: 14px 14px 14px 12px; } .catcard__med { width: 64px; height: 64px; } .catcard__txt b { overflow-wrap: break-word; } }

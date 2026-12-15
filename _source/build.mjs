@@ -493,7 +493,7 @@ function legalPages() {
 // ---- shop
 function shopHub() {
   R = '../';
-  const priceFrom = (c) => Math.min(...productsIn(c).map((p) => p.price || Infinity));
+  const priceFrom = (c) => { const v = Math.min(...productsIn(c).map((p) => p.price || Infinity)); return Number.isInteger(v) ? String(v) : v.toFixed(2); };
   const topBrands = [...BRANDS].filter((b) => b.slug !== 'other').sort((a, b) => b.items.length - a.items.length).slice(0, 12);
   const main = shopHead({ k: 'Shop', h1: 'Shop the Victory menu', lede: `${PRODUCTS.length} products from the live menu, sorted by category. Open any product for the details, then add it to your cart on the live menu for in-store pickup.`, trail: [['Shop']] })
     + `<section class="sec sec--tight"><div class="wrap"><ul class="cats">${CATS.map((c) => `<li class="rv"><a class="catcard" href="${L(`shop/${c.slug}/`)}" data-tilt><span class="catcard__med">${med(c)}</span><span class="catcard__txt"><b>${c.label}</b><small>${c.count} items · from $${priceFrom(c)}</small><span>${c.blurb}</span></span>${ic('arrow', 'catcard__go')}</a></li>`).join('')}</ul></div></section>
@@ -720,7 +720,7 @@ function communityPage() {
   const s2 = body('about-us.html').sections.find((s) => s.h2 === 'Victory Weed Dispensary and the Local Cannabis Community');
   const main = `<section class="sec sec--tight"><div class="wrap">
 <ul class="roster"><li class="roster__item rv"><small>Owners</small><b>${F.owners.join(' & ')}</b></li><li class="roster__item rv"><small>Community Board</small><b>Bronx CB10</b><span>${F.cb10}.</span></li><li class="roster__item rv"><small>License</small><b>${F.license}</b><span>Conditional Adult-Use Retail Dispensary (${F.program})</span></li></ul></div></section>
-<section class="sec"><div class="wrap split split--top">
+<section class="sec"><div class="wrap"><div class="split split--top">
 <div class="prose rv">${kick('From the home page')}<h2>${esc(s1.h2)}</h2>${fill(s1.html)}</div>
 <div class="prose rv">${kick('From the About page')}<h2>${esc(s2.h2)}</h2>${fill(s2.html)}</div></div>
 <p class="center-cta">${btn(L('events/'), 'See events')}${btn(L('partner-with-us/'), 'Partner with Victory', { v: 'ghost' })}</p></div></section>`;
