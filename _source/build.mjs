@@ -26,7 +26,9 @@ const CATS = [
   { slug: 'merch', label: 'Merch & Gear', cat: 'merch', col: 'merch', img: null, color: 'bone', blurb: 'Victory tees, papers, batteries and lighters.' },
 ];
 const isTopical = (p) => p.cat === 'cbd' && /body|balm|lotion|cream|salve|lip/i.test(p.name);
-const productsFor = (c) => (c.cat === 'topical' ? PRODUCTS.filter(isTopical) : PRODUCTS.filter((p) => p.cat === c.cat));
+// only products that are live on the shop right now (scraped from its collections); the home picks always count
+const isLive = (p) => !Object.keys(MEDIA).length || !!MEDIA[p.url] || PICKS.some((k) => k.url === p.url);
+const productsFor = (c) => (c.cat === 'topical' ? PRODUCTS.filter(isTopical) : PRODUCTS.filter((p) => p.cat === c.cat)).filter(isLive);
 
 // group size variants into one card
 function group(list) {
@@ -52,6 +54,11 @@ const PICKS = [
 ];
 const IMG_BY_URL = Object.fromEntries(PICKS.map((p) => [p.url, p.img]));
 const PRICE_BY_URL = Object.fromEntries(PICKS.map((p) => [p.url, p.price]));
+// live shop media scraped from the rendered Leafly collections (tools/leafly-scrape.mjs + fetch-product-images.mjs)
+const MEDIA = fs.existsSync(ROOT + 'data/prod-media.json') ? JSON.parse(fs.readFileSync(ROOT + 'data/prod-media.json', 'utf8')) : {};
+const mediaFor = (g) => { for (const v of [g, ...g.variants]) { const m = MEDIA[v.url]; if (m && m.file) return m; } return null; };
+const LIVE = PRODUCTS.filter((p) => !Object.keys(MEDIA).length || !!MEDIA[p.url] || PICKS.some((k) => k.url === p.url));
+const priceFor = (g) => { for (const v of [g, ...g.variants]) { const m = MEDIA[v.url]; if (m && m.price) return m.price; } return ''; };
 
 // ---------- icons ----------
 const I = {
@@ -95,7 +102,7 @@ function header(cur) {
       return `<li class="nav__item has-mega"><a class="nav__link" href="${L(n.href)}"${on}>${n.label}</a>
       <div class="mega" role="group" aria-label="Shop categories"><div class="mega__in">
         <div class="mega__grid">${CATS.map((c, i) => `<a class="mega__cat" href="${L('shop/' + c.slug + '/')}" style="--i:${i}"><span class="mega__num">${String(i + 1).padStart(2, '0')}</span><span>${c.label}</span>${I.arrow}</a>`).join('')}</div>
-        <a class="mega__feature" href="${L('shop/')}"><img src="${img('ph-crew.jpg')}" alt="" loading="lazy" width="1920" height="1086"><span class="mega__feature-t"><small>Full menu · ${PRODUCTS.length - PRODUCTS.filter(p=>p.cat==='merch').length}+ products</small><b>Menu to cart in under a minute</b></span></a>
+        <a class="mega__feature" href="${L('shop/')}"><img src="${img('ph-crew.jpg')}" alt="" loading="lazy" width="1920" height="1086"><span class="mega__feature-t"><small>Full menu · ${LIVE.filter(p=>p.cat!=='merch').length}+ products</small><b>Menu to cart in under a minute</b></span></a>
       </div></div></li>`;
     }
     if (n.sub) {
@@ -295,21 +302,22 @@ function guide(src, { keep = 2, title = 'The Bronx field guide', cut } = {}) {
 }
 
 function card(g, i) {
-  const im = IMG_BY_URL[g.url];
-  const price = PRICE_BY_URL[g.url];
+  const mm = mediaFor(g);
+  const im = IMG_BY_URL[g.url] ? img(IMG_BY_URL[g.url]) : mm ? P + 'assets/prod/' + mm.file : null;
+  const price = PRICE_BY_URL[g.url] || priceFor(g);
   const cat = CATS.find((c) => c.cat === g.cat) || CATS.find((c) => c.slug === 'cbd');
   const sizes = g.variants.length > 1 ? `<span class="pcard__sizes">${g.variants.map((v) => `<a href="${v.url}" target="_blank" rel="noopener">${esc(v.size || '—')}</a>`).join('')}</span>` : '';
   return `<article class="pcard pcard--${cat.color}" data-cat="${g.cat}${isTopical(g) ? ' topical' : ''}" data-brand="${esc(g.brand)}" data-name="${esc((g.brand + ' ' + g.name).toLowerCase())}" data-tilt>
   <a class="pcard__hit" href="${g.url}" target="_blank" rel="noopener" aria-label="${esc(g.name)} by ${esc(g.brand || 'Victory')}, ${esc(g.variants[0].size)}: open product page"></a>
   <div class="pcard__top"><span class="pcard__cat">${cat.label.replace(' & Carts', '').replace(' & Gear', '')}</span><span class="pcard__num">${String(i + 1).padStart(2, '0')}</span></div>
-  ${im ? `<div class="pcard__img"><img src="${img(im)}" alt="${esc(g.name)}" loading="lazy" width="400" height="400"></div>` : `<div class="pcard__jersey" aria-hidden="true"><span>${esc(((g.variants[0].size || '').match(/^[\d.]+\s*(mg|g|oz|ml)\b/i) || [g.variants[0].size || 'V'])[0].toUpperCase().slice(0, 8))}</span></div>`}
+  ${im ? ` <div class="pcard__img"><img src="${im}" alt="${esc(g.name)}" loading="lazy" width="400" height="400"></div>` : `<div class="pcard__jersey" aria-hidden="true"><span>${esc(((g.variants[0].size || '').match(/^[\d.]+\s*(mg|g|oz|ml)\b/i) || [g.variants[0].size || 'V'])[0].toUpperCase().slice(0, 8))}</span></div>`}
   <div class="pcard__meta"><p class="pcard__brand">${esc(g.brand || 'Victory Dispensary')}</p><h3 class="pcard__name">${esc(g.name)}</h3>${sizes || `<p class="pcard__size">${esc(g.variants[0].size)}</p>`}</div>
   <div class="pcard__foot">${price ? `<span class="pcard__price">${price}</span>` : '<span class="pcard__price pcard__price--live">Live price on menu</span>'}<span class="pcard__go">Add to cart ${I.arrow}</span></div>
 </article>`;
 }
 
 function menuApp(list, { fixedCat = null } = {}) {
-  const groups = group(list);
+  const groups = group(list).sort((a, b) => (mediaFor(b) || IMG_BY_URL[b.url] ? 1 : 0) - (mediaFor(a) || IMG_BY_URL[a.url] ? 1 : 0));
   const brands = [...new Set(groups.map((g) => g.brand).filter(Boolean))].sort();
   const chips = fixedCat ? '' : `<div class="chips" role="group" aria-label="Category"><button class="chip is-on" type="button" data-filter="all">All <span>${groups.length}</span></button>${CATS.map((c) => { const n = group(productsFor(c)).length; return n ? `<button class="chip" type="button" data-filter="${c.cat}">${c.label} <span>${n}</span></button>` : ''; }).join('')}</div>`;
   return `<section class="menu wrap" data-menu>
@@ -378,7 +386,7 @@ const HOME_FAQ = [
     <div class="podium">
       ${CATS.map((c, i) => `<a class="tile tile--${c.color} ${i < 3 ? 'tile--lg' : ''}" href="${L('shop/' + c.slug + '/')}" data-tilt data-reveal style="--d:${i * 50}ms">
         <span class="tile__num">${String(i + 1).padStart(2, '0')}</span>
-        ${c.img ? `<span class="tile__medal"><img src="${img(c.img)}" alt="" loading="lazy" width="300" height="300"></span>` : `<span class="tile__medal tile__medal--v">${I.v}</span>`}
+        ${(() => { const src = c.img ? img(c.img) : c.slug === 'beverages' ? img('p-vanillacola.jpg') : (() => { const m = productsFor(c).map((p) => MEDIA[p.url]).find((m) => m && m.file); return m ? P + 'assets/prod/' + m.file : ''; })(); return src ? `<span class="tile__medal"><img src="${src}" alt="" loading="lazy" width="300" height="300"></span>` : `<span class="tile__medal tile__medal--v">${I.v}</span>`; })()}
         <span class="tile__t">${c.label}</span>
         <span class="tile__n">${counts[c.slug]} on the menu ${I.arrow}</span>
       </a>`).join('')}
@@ -498,7 +506,7 @@ page({
   path: 'shop/', title: 'Bronx Cannabis Menu | Shop Flower, Vapes, Edibles & More | Victory Dispensary',
   description: 'Browse the Victory Dispensary Bronx cannabis menu: flower, pre-rolls, vapes, edibles, concentrates, tinctures, beverages, topicals, CBD and merch. Tap any product to add it to your cart for pickup.',
   main: () => `${hero({ eyebrow: 'The Bronx cannabis menu', h1: 'Shop the menu.', lede: 'Filter, search, tap. Every product opens on our live menu, where you add it to your cart and check out for pickup at 3655 E Tremont Ave.', photo: 'ph-crew.jpg', ctas: [btn('Open the live cart', SHOP + '/', 'gold', I.bag, true), btn('Today\'s deals', SHOP + '/deals', 'ghost', I.ext, true)] })}
-  ${menuApp(PRODUCTS.filter((p) => p.cat !== 'merch'))}
+  ${menuApp(LIVE.filter((p) => p.cat !== 'merch'))}
   <section class="wrap catstrip">${CATS.map((c) => `<a href="${L('shop/' + c.slug + '/')}">${c.label}${I.arrow}</a>`).join('')}</section>`,
 });
 
@@ -696,7 +704,7 @@ page({
 {
   const ed = S('education.html');
   const sec = ed.sections.find((s) => /Indica, Sativa, Hybrid/.test(s.h2));
-  const flowers = group(PRODUCTS.filter((p) => p.cat === 'flower'));
+  const flowers = group(LIVE.filter((p) => p.cat === 'flower'));
   page({
     path: 'strain-guide/', ...plain('Strain Guide | Indica, Sativa & Hybrid Flower Bronx', 'Victory Dispensary’s strain guide: indica, sativa and hybrid explained, why terpenes matter, and the flower strains on our Bronx menu right now.'),
     main: () => `${hero({ eyebrow: 'Strain guide', h1: 'Know your<br>strains.', lede: 'Indica, sativa, hybrid, and the terpenes that actually shape aroma and flavor.', photo: 'ph-court.jpg', ctas: [btn('Shop flower', L('shop/flower/'), 'gold', I.bag), btn('Terpene guide', L('terpene-profile/'), 'ghost', I.arrow)] })}
@@ -719,7 +727,7 @@ page({
     path: 'product-guide/', ...plain('Cannabis Product Guide | Flower, Vapes, Edibles & More', 'How every cannabis format works, from flower and pre-rolls to vapes, edibles, concentrates, tinctures, beverages and CBD, with links to shop each on the Victory menu.'),
     main: () => `${hero({ eyebrow: 'Product guide', h1: 'Every format,<br>explained.', lede: 'Pick the right play for you. Then tap through to what’s on the shelf.', photo: 'ph-crew.jpg', ctas: [btn('Shop the menu', L('shop/'), 'gold', I.bag)] })}
     <section class="wrap pguide">
-      ${CATS.filter((c) => c.slug !== 'merch').map((c, i) => `<a class="pg" href="${L('shop/' + c.slug + '/')}" data-reveal style="--d:${i * 40}ms">${c.img ? `<span class="tile__medal"><img src="${img(c.img)}" alt="" loading="lazy" width="300" height="300"></span>` : `<span class="tile__medal tile__medal--v">${I.v}</span>`}<span><b>${c.label}</b><small>${c.blurb}</small></span>${I.arrow}</a>`).join('')}
+      ${CATS.filter((c) => c.slug !== 'merch').map((c, i) => `<a class="pg" href="${L('shop/' + c.slug + '/')}" data-reveal style="--d:${i * 40}ms">${(() => { const src = c.img ? img(c.img) : c.slug === 'beverages' ? img('p-vanillacola.jpg') : (() => { const m = productsFor(c).map((p) => MEDIA[p.url]).find((m) => m && m.file); return m ? P + 'assets/prod/' + m.file : ''; })(); return src ? `<span class="tile__medal"><img src="${src}" alt="" loading="lazy" width="300" height="300"></span>` : `<span class="tile__medal tile__medal--v">${I.v}</span>`; })()}<span><b>${c.label}</b><small>${c.blurb}</small></span>${I.arrow}</a>`).join('')}
     </section>
     ${sec ? `<section class="wrap catcopy prose" data-reveal><h2>${sec.h2}</h2>${sec.html}</section>` : ''}`,
   });
@@ -729,7 +737,7 @@ page({
 {
   const brands = [...fs.readFileSync(ROOT + 'audit/shop/brand_sitemap.xml.html', 'utf8').matchAll(/<loc>[^<]*\/brand\/([^<]+)<\/loc>/g)].map((m) => m[1]);
   const name = (s) => s.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  const cnt = (s) => group(PRODUCTS.filter((p) => p.brand.toLowerCase() === name(s).toLowerCase())).length;
+  const cnt = (s) => group(LIVE.filter((p) => p.brand.toLowerCase() === name(s).toLowerCase())).length;
   page({
     path: 'brands/', ...plain('Cannabis Brands Bronx | Brands We Carry', 'The New York cannabis brands on the Victory Dispensary menu in the Bronx. Tap a brand to shop its products.'),
     main: () => `${hero({ eyebrow: 'Premium cannabis brands', h1: 'The roster.', lede: `${brands.length} brands on the Victory menu. Tap one to shop everything they make that’s on our shelves.`, photo: 'ph-crew.jpg', ctas: [btn('Shop the menu', L('shop/'), 'gold', I.bag)] })}
@@ -749,6 +757,7 @@ for (const f of fs.readdirSync(ROOT + 'src/assets/img')) if (!/subway|laurel/.te
 if (0) fs.writeFileSync(DIST + 'assets/img/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#000"/><path fill="#fc0" d="M8 12h14l10 26 10-26h14L38 54H26z"/></svg>`);
 fs.mkdirSync(DIST + 'assets/video', { recursive: true });
 for (const f of ['hero.mp4', 'hero-m.mp4']) fs.copyFileSync(ROOT + 'src/assets/video/' + f, DIST + 'assets/video/' + f);
+if (fs.existsSync(ROOT + 'src/assets/prod')) { fs.mkdirSync(DIST + 'assets/prod', { recursive: true }); for (const f of fs.readdirSync(ROOT + 'src/assets/prod')) fs.copyFileSync(ROOT + 'src/assets/prod/' + f, DIST + 'assets/prod/' + f); }
 fs.copyFileSync(ROOT + 'src/styles/site.css', DIST + 'assets/site.css');
 fs.copyFileSync(ROOT + 'src/js/site.js', DIST + 'assets/site.js');
 fs.writeFileSync(DIST + 'robots.txt', 'User-agent: *\nDisallow: /\n');
