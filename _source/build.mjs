@@ -113,7 +113,7 @@ function header(cur) {
 <div class="ticker" role="note"><div class="ticker__in"><span class="ticker__status" data-status>Open daily 10 AM – 11 PM</span><span class="ticker__sep">${vmark('vmark--xs')}</span><span>Thanks for visiting our new website!</span><span class="ticker__sep">${vmark('vmark--xs')}</span><a href="${L('loyalty/')}">Join the Victory League: 1 pt per $1</a><span class="ticker__sep">${vmark('vmark--xs')}</span><span>21+ with valid ID</span></div></div>
 <header class="hdr" data-hdr>
   <div class="hdr__in wrap">
-    <a class="brand" href="${L('')}" aria-label="Victory Dispensary home">${vmark('brand__v')}<span class="brand__word">ictory<small>Dispensary · Bronx NY</small></span></a>
+    <a class="brand" href="${L('')}" aria-label="Victory Dispensary home"><img class="brand__logo" src="${img('logo.png')}" alt="Victory Dispensary New York" width="306" height="318"><span class="brand__word">Victory<small>Dispensary · Bronx NY</small></span></a>
     <nav class="nav" aria-label="Main"><ul class="nav__list">${items}</ul></nav>
     <div class="hdr__acts">
       <a class="hdr__call" href="tel:${F.phone}" aria-label="Call ${F.phoneDisplay}">${I.phone}</a>
@@ -168,7 +168,7 @@ function footer() {
 function pickbar() {
   return `<aside class="pickbar" data-pickbar aria-label="Pickup store">
   <div class="pickbar__in glass">
-    <a class="pickbar__store" href="${L('visit/')}">${vmark('pickbar__v')}<span><small>Pickup at</small><b>Victory · Throgs Neck</b></span></a>
+    <a class="pickbar__store" href="${L('visit/')}"><img class="pickbar__logo" src="${img('logo.png')}" alt="" width="44" height="44"><span><small>Pickup at</small><b>Victory · Throgs Neck</b></span></a>
     <span class="pickbar__status"><span class="status" data-status>Open daily 10 AM – 11 PM</span></span>
     <div class="pickbar__acts">
       <a class="btn btn--gold btn--sm" href="${L('shop/')}">${I.bag}<span>Shop now</span></a>
@@ -184,7 +184,7 @@ function agegate() {
   return `<div class="gate" data-gate hidden>
   <div class="gate__beams" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="gate__card" role="dialog" aria-modal="true" aria-labelledby="gate-t">
-    <div class="gate__mark">${I.v}</div>
+    <div class="gate__mark"><img src="${img('logo.png')}" alt="Victory Dispensary New York" width="306" height="318"></div>
     <p class="gate__kick">Victory Dispensary · Bronx NY</p>
     <h2 id="gate-t" class="gate__t"><span>This is what</span><span>winning feels like.</span></h2>
     <p class="gate__q">Please confirm you are at least 21 years of age. Your age will be verified at checkout. By proceeding, you agree to our <a href="${L('terms-of-service/')}">Terms</a>.</p>
@@ -214,8 +214,8 @@ function page({ path: p, title, description, bodyClass = '', main, ld = [] }) {
 <meta name="robots" content="noindex, nofollow">
 <link rel="canonical" href="${SITE}/${p}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${SITE}/${p}"><meta property="og:image" content="${SITE}/wp-content/uploads/2026/07/Victory-Logo.png">
-<meta name="theme-color" content="#0b0a08">
-<link rel="icon" href="${img('favicon.svg')}" type="image/svg+xml">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="${img('logo.png')}" type="image/png"><link rel="apple-touch-icon" href="${img('logo.png')}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Graduate&family=Manrope:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="${P}assets/site.css">
@@ -348,7 +348,7 @@ const HOME_FAQ = [
     path: '', title: m.title, description: m.description, bodyClass: 'is-home',
     main: () => `
 <section class="hero" data-hero>
-  <div class="hero__media"><img src="${img('ph-floodlights.jpg')}" alt="" width="1920" height="1086" fetchpriority="high" data-parallax="0.25"></div>
+  <div class="hero__media"><video data-hero-video data-src-lg="${P}assets/video/hero.mp4" data-src-sm="${P}assets/video/hero-m.mp4" poster="${img('hero-poster.jpg')}" muted loop playsinline preload="none" aria-hidden="true" data-parallax="0.25"></video></div>
   <div class="hero__beams" aria-hidden="true" data-beams><i></i><i></i><i></i></div>
   <p class="hero__ghost" aria-hidden="true" data-parallax="-0.08">VICTORY</p>
   <div class="wrap hero__in">
@@ -367,6 +367,7 @@ const HOME_FAQ = [
     </aside>
   </div>
   <a class="hero__scroll" href="#plays" aria-label="Scroll to categories"><span></span></a>
+  <button class="hero__vctl" type="button" data-vctl aria-label="Pause background video"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg></button>
 </section>
 
 <div class="led" aria-hidden="true"><div class="led__track">${Array(2).fill(CATS.map((c) => `<span>${c.label}</span><i>${I.v}</i>`).join('')).join('')}</div></div>
@@ -745,7 +746,9 @@ fs.writeFileSync(DIST + '404.html', fs.readFileSync(DIST + '404.html', 'utf8').r
 // ---------- assets ----------
 fs.mkdirSync(DIST + 'assets/img', { recursive: true });
 for (const f of fs.readdirSync(ROOT + 'src/assets/img')) if (!/subway|laurel/.test(f) && !fs.statSync(ROOT + 'src/assets/img/' + f).isDirectory()) fs.copyFileSync(ROOT + 'src/assets/img/' + f, DIST + 'assets/img/' + f);
-fs.writeFileSync(DIST + 'assets/img/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0a08"/><path fill="#f2b33d" d="M8 12h14l10 26 10-26h14L38 54H26z"/></svg>`);
+if (0) fs.writeFileSync(DIST + 'assets/img/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#000"/><path fill="#fc0" d="M8 12h14l10 26 10-26h14L38 54H26z"/></svg>`);
+fs.mkdirSync(DIST + 'assets/video', { recursive: true });
+for (const f of ['hero.mp4', 'hero-m.mp4']) fs.copyFileSync(ROOT + 'src/assets/video/' + f, DIST + 'assets/video/' + f);
 fs.copyFileSync(ROOT + 'src/styles/site.css', DIST + 'assets/site.css');
 fs.copyFileSync(ROOT + 'src/js/site.js', DIST + 'assets/site.js');
 fs.writeFileSync(DIST + 'robots.txt', 'User-agent: *\nDisallow: /\n');

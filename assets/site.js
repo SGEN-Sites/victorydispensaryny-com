@@ -40,6 +40,21 @@
   status(); setInterval(status, 30000);
   $$('[data-year]').forEach((e) => (e.textContent = new Date().getFullYear()));
 
+  /* ---------- hero video: right-size source, respect reduced motion / data saver, pause control ---------- */
+  const hv = $('[data-hero-video]');
+  if (hv) {
+    const saver = navigator.connection && navigator.connection.saveData;
+    const ctl = $('[data-vctl]');
+    const setCtl = () => { ctl.classList.toggle('is-paused', hv.paused); ctl.setAttribute('aria-label', hv.paused ? 'Play background video' : 'Pause background video'); };
+    if (!saver) {
+      hv.src = matchMedia('(max-width: 760px)').matches ? hv.dataset.srcSm : hv.dataset.srcLg;
+      if (!reduce) hv.play().catch(() => {});
+    }
+    hv.addEventListener('play', setCtl); hv.addEventListener('pause', setCtl); setCtl();
+    ctl.addEventListener('click', () => { if (hv.paused) { ctl.dataset.user = ''; hv.play().catch(() => {}); } else { ctl.dataset.user = '1'; hv.pause(); } });
+    new IntersectionObserver(([e]) => { if (!e.isIntersecting) hv.pause(); else if (!reduce && !saver && !ctl.dataset.user) hv.play().catch(() => {}); }).observe(hv.parentElement);
+  }
+
   /* ---------- header: solid on scroll, hide on scroll down ---------- */
   const hdr = $('[data-hdr]');
   const bar = $('[data-pickbar]');
