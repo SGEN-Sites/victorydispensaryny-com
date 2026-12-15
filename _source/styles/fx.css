@@ -1,0 +1,124 @@
+/* fx.css: the "lights on" layer (bundled after site.css by the build). Every effect here dresses markup that already
+   works. The hidden or dim starting states only apply under html.fx, which js/fx.js sets when motion is allowed; without
+   it (no script, reduced motion) everything shows lit and still. Where a technique comes from, and why each one was
+   chosen, is noted in js/fx.js next to the code that drives it. */
+
+/* ---- floodlight headings: letters stand dim, then switch on with one short stutter each, and each word flares gold
+   for a moment as it lights (one dip per letter, well under three flashes a second, played once) */
+.fx [data-fl] .fl-w { display: inline-block; }
+.fx [data-fl="letters"]:not(.is-on) .fl-l { opacity: .14; }
+.fx [data-fl="letters"].is-on .fl-l { animation: flOn .5s steps(1, end) var(--d, 0ms) both; }
+.fx [data-fl="letters"].is-on .fl-l--late { animation-name: flOnLate; animation-duration: .8s; }
+.fx [data-fl="letters"].is-on .fl-w { animation: flGlow 1.3s var(--ease) calc(var(--wd, 0ms) + 80ms) backwards; }
+.fx [data-fl="whole"]:not(.is-on) { opacity: .14; }
+.fx [data-fl="whole"].is-on { animation: flWhole .7s steps(1, end) both; }
+.fx [data-fl].is-instant .fl-l, .fx [data-fl].is-instant .fl-w, .fx [data-fl="whole"].is-instant { animation: none; opacity: 1; }
+.fx-off-fl [data-fl] .fl-l, .fx-off-fl [data-fl] { opacity: 1 !important; animation: none !important; }
+@keyframes flOn { 0% { opacity: .14; } 14% { opacity: 1; } 26% { opacity: .5; } 40%, 100% { opacity: 1; } }
+@keyframes flOnLate { 0% { opacity: .14; } 10% { opacity: .6; } 18% { opacity: .14; } 50% { opacity: 1; } 58% { opacity: .5; } 70%, 100% { opacity: 1; } }
+@keyframes flWhole { 0% { opacity: .14; } 16% { opacity: 1; } 28% { opacity: .5; } 44%, 100% { opacity: 1; } }
+@keyframes flGlow {
+  0% { text-shadow: 0 0 0 rgba(255, 214, 90, 0); }
+  22% { text-shadow: 0 0 .3em rgba(255, 214, 90, .7), 0 0 .9em rgba(255, 204, 0, .3); }
+  100% { text-shadow: 0 0 .3em rgba(255, 214, 90, 0), 0 0 .9em rgba(255, 204, 0, 0); }
+}
+/* the section's jersey numeral lights with its heading: the outline fills gold for a moment and settles brighter */
+.fx .shead.is-lit .shead__num { animation: numOn 1.4s var(--ease) .12s both; }
+.fx .shead.is-lit-now .shead__num { color: rgba(255, 204, 0, .1); -webkit-text-stroke-color: rgba(255, 204, 0, .85); }
+@keyframes numOn {
+  0% { color: transparent; -webkit-text-stroke-color: rgba(255, 204, 0, .6); text-shadow: none; }
+  16% { color: rgba(255, 214, 90, .95); -webkit-text-stroke-color: #FFE27A; text-shadow: 0 0 .22em rgba(255, 204, 0, .55); }
+  24% { color: rgba(255, 214, 90, .4); }
+  34% { color: rgba(255, 214, 90, .9); text-shadow: 0 0 .22em rgba(255, 204, 0, .4); }
+  100% { color: rgba(255, 204, 0, .1); -webkit-text-stroke-color: rgba(255, 204, 0, .85); text-shadow: none; }
+}
+
+/* ---- the hero headline tracks in: words arrive spread apart and out of focus, then close up, line by line
+   (transforms and filter only, so no line rewraps while it plays) */
+.fx .hero__display.is-split .hd-w { display: inline-block; }
+.fx .hero.is-anim .hero__display.is-split { animation: none; }
+.fx .hero.is-anim .hero__display.is-split .hd-w { animation: trackIn 1.25s cubic-bezier(.16, 1, .3, 1) calc(.2s + var(--ln, 0) * .13s + var(--k, 0) * .045s) both; }
+@keyframes trackIn {
+  from { opacity: 0; translate: calc(var(--o, 0) * .42em) 0; filter: blur(12px); }
+  55% { opacity: 1; }
+  to { opacity: 1; translate: 0 0; filter: blur(0); }
+}
+
+/* ---- the scoreboard: values flip in character by character (the seam shows while they turn), and the menu count
+   rolls in on odometer reels */
+.flp { display: inline-block; perspective: 320px; white-space: pre; }
+.flp__c { position: relative; display: inline-block; text-align: center; white-space: pre; transform-origin: 50% 50%; backface-visibility: hidden; }
+.flp.is-rolling .flp__c::after { content: ''; position: absolute; left: -1px; right: -1px; top: 52%; height: 1px; background: rgba(5, 14, 8, .85); }
+.odo { display: inline-block; white-space: nowrap; }
+.odo__r { display: inline-block; height: var(--h, 1.1em); overflow: hidden; vertical-align: top; }
+.odo__s { display: block; }
+.odo__s > span { display: block; }
+
+/* ---- the statement lights word by word as it passes through the screen (fx.js writes --lp, 0 to 1): unlit words stand
+   dim, and the words being lit flare gold for a moment, like a floodlight passing over */
+.fx .is-lit-on .lit-w {
+  --t: clamp(0, calc((var(--lp, 0) * (var(--n, 1) + 4) - var(--i, 0)) / 4), 1);
+  opacity: calc(.16 + .84 * var(--t));
+  text-shadow: 0 0 .32em rgba(255, 204, 0, calc(var(--t) * (1 - var(--t)) * 2.6));
+  transition: opacity .2s linear;
+}
+
+.fx-off-scroll .lit-w { opacity: 1 !important; text-shadow: none !important; }
+.fx-off-hd .hd-w { animation: none !important; opacity: 1 !important; translate: none !important; filter: none !important; }
+
+/* ---- the reading line: a gold hairline fills along the header's bottom edge as the page is read */
+.fx-prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; transform: scaleX(0); transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(255, 204, 0, .2), var(--gold) 70%, #FFF3BF); box-shadow: 0 0 10px rgba(255, 204, 0, .45); }
+
+/* ---- category tiles stand under their own downlight: dim until the pointer or keyboard focus switches it on */
+.podium__a { isolation: isolate; }
+.podium__a::before { content: ''; position: absolute; left: -10%; right: -10%; top: 0; height: 82%; z-index: -1; pointer-events: none; opacity: .3;
+  background: radial-gradient(46% 72% at 50% 0%, rgba(255, 232, 150, .34), rgba(255, 204, 0, .12) 42%, transparent 74%); transition: opacity .45s var(--ease); }
+.podium__a:hover::before, .podium__a:focus-visible::before { opacity: 1; }
+.fx .podium__a:hover::before, .fx .podium__a:focus-visible::before { animation: downOn .55s steps(1, end) both; }
+@keyframes downOn { 0% { opacity: .3; } 14% { opacity: 1; } 26% { opacity: .55; } 38%, 100% { opacity: 1; } }
+
+/* ---- refractor parallel: on a fine pointer the hovered trading card's edge turns into a slow green-to-gold foil, and a
+   soft foil band drifts across the photo with the pointer (the tilt code in site.js already writes --px and --py) */
+@property --rf { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@media (hover: hover) and (pointer: fine) {
+  .card::after { content: ''; position: absolute; inset: 0; z-index: 4; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: 0;
+    background: conic-gradient(from var(--rf), #1CA022, #9DC236, #FFCC00, #FFF3BF, #FFCC00, #3FCB4A, #1CA022);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); transition: opacity .35s; }
+  .card:hover::after { opacity: 1; }
+  .fx .card:hover::after { animation: rfTurn 3.6s linear infinite; }
+  .card__ph::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: multiply; transition: opacity .35s;
+    background: linear-gradient(115deg, transparent 24%, rgba(255, 204, 0, .2) 38%, rgba(63, 203, 74, .16) 47%, rgba(157, 194, 54, .1) 54%, rgba(255, 204, 0, .18) 62%, transparent 76%) var(--px, 50%) var(--py, 50%) / 260% 260%; }
+  .card:hover .card__ph::after { opacity: 1; }
+}
+@keyframes rfTurn { to { --rf: 360deg; } }
+
+/* ---- magnetic buttons: outline buttons fill from the side the pointer came in (fx.js sets --fx, --fy, --fd) */
+.mag--fill { overflow: hidden; }
+.mag__fill { position: absolute; left: var(--fx, 50%); top: var(--fy, 50%); z-index: -1; width: var(--fd, 260px); height: var(--fd, 260px);
+  margin: calc(var(--fd, 260px) / -2) 0 0 calc(var(--fd, 260px) / -2); border-radius: 50%; pointer-events: none; transform: scale(0);
+  transition: transform .5s var(--ease); background: radial-gradient(closest-side, #FFE27A, var(--gold) 74%); }
+.btn--ink-ghost > .mag__fill { background: var(--ink); }
+.band--green .btn--ink-ghost > .mag__fill { background: var(--bone); }
+.mag--fill.is-fill > .mag__fill, .mag--fill:focus-visible > .mag__fill { transform: scale(1); }
+.btn--ghost.mag--fill.is-fill, .btn--ghost.mag--fill:focus-visible { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.btn--ink-ghost.mag--fill.is-fill, .btn--ink-ghost.mag--fill:focus-visible { color: var(--gold); }
+.band--green .btn--ink-ghost.mag--fill.is-fill, .band--green .btn--ink-ghost.mag--fill:focus-visible { color: var(--ink); }
+
+/* ---- the finale: a giant VICTORY at the foot of every page, cut by the footer's bottom edge, over a field of floodlight
+   bulbs. It lights as the page reaches it (fx.js writes --fin, 0 to 1) and stands fully lit without the script. */
+.ftr__fin { position: relative; isolation: isolate; height: .62em; margin: clamp(30px, 4.5vw, 60px) 0 -32px; overflow: hidden; pointer-events: none; user-select: none;
+  font: 900 clamp(6.5rem, 31vw, 29rem)/.84 var(--f-d); font-stretch: 30%; letter-spacing: -.01em; text-transform: uppercase; text-align: center; white-space: nowrap; }
+.ftr__fin::before { content: ''; position: absolute; inset: 0; z-index: -2; opacity: calc(.18 + .5 * var(--fin, 1));
+  background: radial-gradient(circle, rgba(255, 204, 0, .55) 0 1.1px, transparent 1.7px) 0 0 / 13px 13px;
+  -webkit-mask: linear-gradient(0deg, #000 0%, rgba(0, 0, 0, .5) 40%, transparent 92%); mask: linear-gradient(0deg, #000 0%, rgba(0, 0, 0, .5) 40%, transparent 92%); }
+.ftr__fin::after { content: ''; position: absolute; left: 10%; right: 10%; top: 8%; bottom: -40%; z-index: -1; opacity: var(--fin, 1);
+  background: radial-gradient(50% 60% at 50% 40%, rgba(255, 204, 0, .2), rgba(28, 160, 34, .08) 55%, transparent 75%); }
+.ftr__word { position: relative; display: inline-block; color: transparent; -webkit-text-stroke: 1.5px rgba(255, 204, 0, .34); }
+/* the lit copy sits exactly over the outline; its box is padded on every side (and shifted back by the same amount) so the
+   gradient also reaches the parts of the italic letters that lean outside the word's box */
+.ftr__word::after { content: attr(data-word); position: absolute; left: -.16em; top: -.12em; padding: .12em .16em; opacity: var(--fin, 1); color: transparent; -webkit-text-stroke: 0;
+  background: linear-gradient(180deg, #FFF3BF 0%, #FFCC00 34%, #9DC236 62%, rgba(28, 160, 34, .25) 100%); -webkit-background-clip: text; background-clip: text; }
+.fx .ftr__fin.is-full .ftr__word::after { animation: finOn 1s steps(1, end) backwards; }
+@keyframes finOn { 0% { opacity: .5; } 14% { opacity: 1; } 24% { opacity: .6; } 38%, 100% { opacity: 1; } }

@@ -7,7 +7,7 @@ This is a **preview**, not the live site. Every page is `noindex` and `robots.tx
 Bronx championship culture meets a premium after-hours lounge. The site reads like a night game: a dark pitch with turf stripes, gold floodlight beams, a stadium-program grid with jersey numerals ("SEC 02 · THE MENU"), a live scoreboard in the hero, a ribbon ticker, a category podium, trading-card product cards, and full-bleed team-banner bands (gold for deals, green for rewards) with curved edges. A cannabis leaf, echoing the leaf in Victory's logo, is the brand device: page-hero outlines, team-card watermark, potency meter, bullet marks and seal.
 
 ## What the reforge changed
-- **Platform:** WordPress/Elementor removed. Static HTML, one CSS file and one JS file with zero dependencies (`assets/css/site.css`, `assets/js/site.js`).
+- **Platform:** WordPress/Elementor removed. Static HTML, one CSS file and one JS file with zero dependencies (`assets/css/site.css`, `assets/js/site.js`). The motion layer is written in its own two files (`src/styles/fx.css`, `src/js/fx.js`) and bundled into those two, so it can be reviewed or taken out on its own.
 - **Logo:** Victory's own logo file, unaltered, in the header, age gate, drawer and footer.
 - **Palette (measured):** sampled from the logo (greens #49B72F, #56B032, deep #1F8C29, lime #9DC236, gold #FDD420, orange #FB830F) and the live Elementor kit (#1CA022, #FFCC00, #875921, #3F3B3C, #222222). Roles: primary green #1CA022 (lit #3FCB4A), secondary gold #FFCC00, dark base #050E08, light #FCFAF6. Orange #FB830F is the single extra accent, used only for deals.
 - **Type:** Sofia Sans ("Fast Break"), picked from three type options tried on this preview.
@@ -30,7 +30,28 @@ Bronx championship culture meets a premium after-hours lounge. The site reads li
   - The edges settle into their curve as they scroll into view. This happens in browsers that support scroll-driven animation, and not under reduced motion.
   - Hairline dividers fade out at their ends.
   - The footer and the page heroes blend into the background with no hard line.
-- **UX and motion:** a 21+ splash gate with a drawn logo ring, live open/closed status in New York time, mega menus, a mobile drawer, scroll reveals, a pointer spotlight and card tilt, scoreboard count-ups, parallax depth and marquee rails. Moving items pause on hover and focus, and everything settles under `prefers-reduced-motion`. On phones text is centred, every CTA is full width, and two or more CTAs stack.
+- **UX and motion:** a 21+ splash gate with a drawn logo ring, live open/closed status in New York time, mega menus, a mobile drawer, scroll reveals, a pointer spotlight and card tilt, count-ups, parallax depth and marquee rails. Moving items pause on hover and focus, and everything settles under `prefers-reduced-motion`. On phones text is centred, every CTA is full width, and two or more CTAs stack.
+- **"Lights on" motion layer:** the site switches its lights on like a stadium at night.
+  - **Hero headline:** its words track in, arriving spread apart and out of focus, then closing up line by line.
+  - **Scoreboard:** the values flip in character by character like a split-flap board, and the menu count rolls in on odometer reels. Every value lands on the real text.
+  - **Section headings:** they switch on letter by letter like banks of floodlights, each word flares gold, and the section's jersey numeral lights with them.
+  - **"Why choose Victory" line:** it lights word by word as it scrolls past.
+  - **Category tiles:** each stands under its own downlight, which switches on under the pointer or keyboard focus.
+  - **Trading cards:** a hovered card's edge turns into a slow green-to-gold refractor foil, and a foil band drifts across the photo.
+  - **Buttons:** they lean toward the pointer, and outline buttons fill with gold from the side the pointer entered.
+  - **Reading line:** a gold hairline under the header fills as the page is read.
+  - **Footer:** every page ends on a giant VICTORY, cut by the footer's edge over a field of floodlight bulbs. It lights up as the visitor reaches it.
+  - **Rules:**
+    - Pointer effects run only with a mouse.
+    - Split text keeps the real words for screen readers.
+    - Nothing that can be clicked moves with the scroll.
+    - Under reduced motion, or without JavaScript, everything shows lit and still.
+- **Layout fixes from a site-wide check:** every page was checked at 320, 390, 768, 1024 and 1440 px for boxes closer than 8 px, rows that stop short and sideways scrolling.
+  - The category strip on the area pages no longer scrolls sideways at tablet widths: between 761 and 900 px each tile stacks its picture over its label.
+  - On the smallest phones (320 to 359 px), the category pills and the product-guide cards no longer push the page sideways.
+  - On those phones the pickup bar shows one full-width Shop now button instead of a store name cut down to "Vict…". Call, Directions and Hide stay.
+  - Brands with four products or fewer show one centred row instead of a row that stops short.
+  - The events calendar's day cells sit 8 px apart.
 
 ## Information architecture
 The new structure follows patterns common to leading cannabis retail and lifestyle sites: a shop-first nav with a category mega menu, type and brand entry points, a learn hub, a store hub, rewards and neighbourhood pages. Each new page is Victory-specific and built from Victory's own facts.
@@ -64,4 +85,4 @@ The new structure follows patterns common to leading cannabis retail and lifesty
 These need content only Victory holds: careers, press, customer reviews, an accessibility statement and delivery ordering.
 
 ## Build
-`node src/build.mjs` writes `dist/`: 397 pages including the 404, plus the two forwarding pages. `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.
+`node src/build.mjs` writes `dist/`: 397 pages including the 404, plus the two forwarding pages. It bundles `styles/fx.css` after `styles/site.css` and `js/fx.js` after `js/site.js`. `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.

@@ -78,7 +78,8 @@ const btn = (href, label, { v = 'primary', ext = false, icon, cls = '', attrs = 
   return `<a class="btn btn--${v}${cls ? ' ' + cls : ''}" href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ''}${attrs}><span>${label}</span>${i ? ic(i) : ''}</a>`;
 };
 const kick = (t, sec) => `<p class="kicker">${ic('v', 'kicker__v')}${sec ? `<span class="kicker__sec">Sec ${pad(sec)}</span><span class="kicker__dot" aria-hidden="true">·</span>` : ''}<span>${t}</span></p>`;
-const shead = ({ sec, k, t, lede = '', center = false, id = '' }) => `<div class="shead${center ? ' shead--c' : ''} rv">${sec ? `<span class="shead__num" aria-hidden="true">${pad(sec)}</span>` : ''}<div class="shead__txt">${kick(k, sec)}<h2 class="shead__t"${id ? ` id="${id}"` : ''}>${t}</h2>${lede ? `<p class="shead__lede">${lede}</p>` : ''}</div></div>`;
+// lit: the heading is a statement that lights word by word as it scrolls past (js/fx.js, block 4)
+const shead = ({ sec, k, t, lede = '', center = false, id = '', lit = false }) => `<div class="shead${center ? ' shead--c' : ''} rv">${sec ? `<span class="shead__num" aria-hidden="true">${pad(sec)}</span>` : ''}<div class="shead__txt">${kick(k, sec)}<h2 class="shead__t"${id ? ` id="${id}"` : ''}${lit ? ' data-lit' : ''}>${t}</h2>${lede ? `<p class="shead__lede">${lede}</p>` : ''}</div></div>`;
 const crumbs = (trail) => `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="${L('')}">Home</a></li>${trail.map(([t, h], i) => (i === trail.length - 1 || !h) ? `<li><span aria-current="page">${esc(t)}</span></li>` : `<li><a href="${L(h)}">${esc(t)}</a></li>`).join('')}</ol></nav>`;
 const statusChip = (cls = '') => `<span class="status${cls ? ' ' + cls : ''}" data-status><i class="status__dot" aria-hidden="true"></i><span data-status-text>Open 7 days · 10 AM to 11 PM</span></span>`;
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -136,7 +137,7 @@ ${chips.length > 1 ? `<div class="fbar__chips" role="group" aria-label="${key ==
 ${brands.length > 1 ? `<label class="field"><span class="sr">Brand</span><select data-f-brand><option value="">All brands</option>${brands.map(([s, n]) => `<option value="${s}">${esc(n)}</option>`).join('')}</select>${ic('chev')}</label>` : ''}
 <label class="field"><span class="sr">Sort</span><select data-f-sort><option value="order">Sort: featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option>${hasThc ? '<option value="thc-desc">THC: high to low</option>' : ''}<option value="name">Name: A to Z</option></select>${ic('chev')}</label>
 <p class="fbar__count" data-f-count aria-live="polite"><b>${items.length}</b> products</p></div></div>
-<div class="grid" data-f-grid>${items.map(card).join('')}</div>
+<div class="grid${items.length <= 4 ? ' grid--few' : ''}" data-f-grid>${items.map(card).join('')}</div>
 <div class="empty" data-f-empty hidden><p>No products match these filters.</p><button type="button" class="btn btn--ghost" data-f-reset><span>Clear filters</span></button></div>`;
 }
 
@@ -241,7 +242,8 @@ ${col('Victory', [['about-us/', 'About us'], ['daily-deals/', 'Our deals'], ['re
 <p class="ftr__warn">${esc(WARNING)}</p>
 <p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court is AI-generated.</p>
 <p class="ftr__links"><span>© 2026 Victory Dispensary</span><a href="${L('privacy-policy/')}">Privacy policy</a><a href="${L('terms-of-service/')}">Terms of service</a><a href="${L('sitemap/')}">Site map</a></p>
-</div></footer>`;
+</div>
+<div class="ftr__fin" data-finale aria-hidden="true"><span class="ftr__word" data-word="Victory">Victory</span></div></footer>`;
 }
 
 function layout({ route, title, desc, main, cls = '', canonical = '', jsonld = '' }) {
@@ -359,7 +361,7 @@ function home() {
 <div class="board__cell board__cell--live"><dt>Status</dt><dd data-status-board>Open daily</dd></div>
 <div class="board__cell"><dt>Hours</dt><dd>10 AM to 11 PM</dd></div>
 <div class="board__cell"><dt>Open</dt><dd>7 days</dd></div>
-<div class="board__cell"><dt>On the menu</dt><dd><span data-count="${PRODUCTS.length}">${PRODUCTS.length}</span> items</dd></div>
+<div class="board__cell"><dt>On the menu</dt><dd><span data-odo>${PRODUCTS.length}</span> items</dd></div>
 <div class="board__cell"><dt>Age</dt><dd>21+</dd></div></dl></div>
 </div>
 </section>
@@ -387,7 +389,7 @@ ${shead({ sec: 4, k: 'Pick your team', t: 'Indica, sativa, hybrid or CBD.', lede
 ${rewardsBand(5)}
 
 <section class="sec why"><div class="wrap">
-${shead({ sec: 6, k: 'Why choose Victory', t: esc(src.why.line) })}
+${shead({ sec: 6, k: 'Why choose Victory', t: esc(src.why.line), lit: true })}
 <ol class="why__list">${src.why.items.map(([t, x], i) => `<li class="why__item rv"><span class="why__n" aria-hidden="true">${pad(i + 1)}</span><h3 class="why__t">${esc(t)}</h3><p>${esc(x)}</p></li>`).join('')}</ol>
 </div></section>
 ${storeBlock(7)}
@@ -783,9 +785,15 @@ function notFound() {
 
 // ---------------------------------------------------------------- assets + run
 function copy(from, to) { fs.mkdirSync(to.slice(0, to.lastIndexOf('/')), { recursive: true }); fs.copyFileSync(from, to); }
+// the effects layer (styles/fx.css, js/fx.js) ships inside site.css and site.js, after the base, so one request each;
+// it lives in its own files so it can be reviewed or taken out on its own
+function bundle(base, extra, to) {
+  fs.mkdirSync(to.slice(0, to.lastIndexOf('/')), { recursive: true });
+  fs.writeFileSync(to, fs.readFileSync(base, 'utf8') + (fs.existsSync(extra) ? '\n' + fs.readFileSync(extra, 'utf8') : ''));
+}
 function assets() {
-  copy(SRC + 'styles/site.css', DIST + 'assets/css/site.css');
-  copy(SRC + 'js/site.js', DIST + 'assets/js/site.js');
+  bundle(SRC + 'styles/site.css', SRC + 'styles/fx.css', DIST + 'assets/css/site.css');
+  bundle(SRC + 'js/site.js', SRC + 'js/fx.js', DIST + 'assets/js/site.js');
   for (const f of ['sofia-xc-italic.woff2', 'sofia-c.woff2', 'sofia.woff2']) copy(SRC + 'assets/fonts/' + f, DIST + 'assets/fonts/' + f);
   for (const f of fs.readdirSync(SRC + 'assets/img')) if (/^(g-.*\.webp|c-.*|logo\.png|hero-poster\.jpg)$/.test(f)) copy(SRC + 'assets/img/' + f, DIST + 'assets/img/' + f);
   for (const f of new Set(PRODUCTS.map((p) => p.img))) copy(SRC + 'assets/prod/' + f, DIST + 'assets/prod/' + f);

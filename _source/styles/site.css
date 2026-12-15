@@ -300,6 +300,8 @@ main:focus { outline: none; }
 /* product grid + trading card */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: clamp(10px, 1.4vw, 20px); }
 .grid--4 { grid-template-columns: repeat(4, 1fr); }
+/* four products or fewer (small brands): one centred row, never a row that stops short of the grid's edge; phones keep two columns */
+@media (min-width: 761px) { .grid--few { display: flex; flex-wrap: wrap; justify-content: center; } .grid--few > * { flex: 0 1 clamp(216px, 21.5vw, 240px); } }
 .card { position: relative; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #0F2617, #09170E); box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px -26px rgba(0, 0, 0, .9); transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s var(--ease), box-shadow .3s; }
 .card::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: radial-gradient(260px circle at var(--px, 50%) var(--py, 0%), rgba(255, 204, 0, .16), transparent 60%); transition: opacity .3s; }
 .card:hover::before { opacity: 1; }
@@ -541,6 +543,11 @@ main:focus { outline: none; }
 .catstrip small { margin-left: auto; font: 700 .76rem/1 var(--f-s); color: var(--gold); }
 .catstrip__med { width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden; background: #fff; }
 .catstrip__med img { width: 100%; height: 100%; object-fit: cover; }
+/* 761-900px: five columns are too narrow for a picture, a label and a count side by side, so each tile stacks them */
+@media (min-width: 761px) and (max-width: 900px) {
+  .catstrip:not(.split .catstrip) a { flex-direction: column; justify-content: center; gap: 5px; padding: 10px 6px; border-radius: 16px; text-align: center; }
+  .catstrip:not(.split .catstrip) small { margin-left: 0; }
+}
 
 /* product page */
 .pdp { padding: clamp(20px, 3vw, 36px) 0 clamp(48px, 6vw, 80px); }
@@ -631,7 +638,7 @@ main:focus { outline: none; }
 .cal__nav { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: rgba(252, 250, 246, .07); color: var(--bone); cursor: pointer; }
 .cal__nav .ic { width: 20px; height: 20px; transform: rotate(90deg); }
 .cal__nav--next .ic { transform: rotate(-90deg); }
-.cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
 .cal__fallback { grid-column: 1 / -1; color: var(--dim); }
 .cal__dow { padding: 6px 0; text-align: center; font: 700 .64rem/1 var(--f-s); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .cal__day { display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px; background: rgba(252, 250, 246, .035); font: 700 .9rem/1 var(--f-s); color: var(--mute); }
@@ -788,6 +795,23 @@ main:focus { outline: none; }
   .pdp__meta, .meter, .pdp__facts li { justify-content: center; }
   .pdp__facts li { text-align: left; }
   .marq__set a { font-size: 2rem; }
+}
+/* the smallest phones (320-359px): the category pills and the product-guide cards were a few pixels wider than the
+   screen, so the page scrolled sideways. Columns may now shrink below their content, and the pill and card chrome
+   tightens so every label still fits on one line */
+@media (max-width: 359px) {
+  .catstrip, .split .catstrip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .catstrip a { gap: 6px; padding-right: 10px; }
+  .catstrip__med { width: 34px; height: 34px; }
+  .pg-cat { padding: 18px; }
+  .pg-cat__head { gap: 12px; }
+  .pg-cat__med { width: 58px; height: 58px; }
+  .pg-cat h2 { font-size: 1.8rem; }
+  /* the pickup bar had room for "Vict…" only: the store name gives way (Directions still leads to the store) and
+     Shop now takes the full width on one line */
+  .pickbar__store { display: none; }
+  .pickbar__acts { flex: 1; margin-left: 0; }
+  .pickbar__acts .btn { flex: 1; justify-content: center; }
 }
 @media (max-width: 640px) {
   .ctas, .center-cta { flex-direction: column; align-items: stretch; }
