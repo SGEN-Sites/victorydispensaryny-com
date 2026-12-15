@@ -275,9 +275,12 @@
       if (fill) btn.addEventListener('focus', () => { size(); btn.style.setProperty('--fx', '50%'); btn.style.setProperty('--fy', '50%'); });
     });
   });
-  /* ---- 6. the lineup reel: ten category cards in one of three formats, picked by data-reel.
+  /* ---- 6. the lineup reel: ten category cards in one of four formats, picked by data-reel.
+       c     the curve (home page): the cards stand on the inside of a ring around the visitor, right across the window,
+             fading out at both sides. The card in front is the smallest; toward the sides the cards come closer. A drag
+             moves the wall with the pointer and lets go into the nearest card. The caption under it names the front card.
        v     the cards turn on a drum from top to bottom, like a slot-machine reel. The card in front faces the visitor
-             at full light with its caption beside it; the cards above and below lean away into the dark (home page).
+             at full light with its caption beside it; the cards above and below lean away into the dark.
        h     the same drum on its side: the cards turn left to right, the caption under the card in front. A sideways
              swipe or drag turns it.
        rail  a flat shelf that scrolls sideways and snaps each card to the middle; the cards off the middle step back.
@@ -296,7 +299,7 @@
     box.querySelectorAll('.reel__card').forEach((a) => a.removeAttribute('tabindex'));
   };
   const reel = (box, n) => {
-    const mode = ['h', 'rail'].includes(box.dataset.reel) ? box.dataset.reel : 'v', H = mode === 'h';
+    const mode = ['c', 'h', 'rail'].includes(box.dataset.reel) ? box.dataset.reel : 'v', H = mode === 'h';
     const stage = box.querySelector('[data-reel-stage]'), cap = box.querySelector('[data-reel-cap]');
     const items = Array.from(box.querySelectorAll('.reel__item')), N = items.length;
     if (!stage || !cap || N < 3) return;
@@ -364,6 +367,83 @@
       stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
       stage.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) takeOver(); }, { passive: true });
       stage.addEventListener('touchstart', takeOver, { passive: true });
+    } else if (mode === 'c') {
+      // the curve: one camera at the middle of the stage and the cards on a circle around it, each turned to face it.
+      // The card in front is the farthest and so the smallest; toward the sides the cards come closer, their outer edges
+      // nearest, like a wall of pictures that bends around the visitor
+      let P = 900, A = 18, LIM = 50, pos = 0, from = 0, to = 0, t0 = 0, dur = 800, raf = 0, dr = null, acc = 0, accT = 0;
+      const off = (i, p) => { let k = (((i - p) % N) + N) % N; if (k > N / 2) k -= N; return k; };   // a card's place from the front, in cards
+      const unit = () => P * Math.tan((A * Math.PI) / 180);   // px on screen from the front card to the next one
+      const measure = () => {
+        const vw = root.clientWidth; box.style.setProperty('--bleed', `${vw}px`);   // the stage spans the window
+        const w = items[0].offsetWidth || 260, h = items[0].offsetHeight || w, sw = stage.clientWidth || vw;
+        P = Math.round(sw * (sw < 761 ? 1.05 : 0.62));   // the camera distance follows the stage width, so the curve reads the same at any size
+        A = (2 * Math.atan((w * 0.54) / P) * 180) / Math.PI;   // one card and a gap, as seen from the camera
+        LIM = (Math.atan(sw / 2 / P) * 180) / Math.PI + A / 2 + 1;   // past this angle a card is off the stage
+        stage.style.setProperty('--reel-h', `${Math.round(h * 1.6)}px`);
+      };
+      const draw = () => {
+        if (!live()) return;
+        items.forEach((li, i) => {
+          const k = off(i, pos), out = Math.abs(k * A) > LIM;
+          const a = out ? Math.sign(k) * Math.min(Math.abs(k * A), 75) : k * A, r = (a * Math.PI) / 180;   // a card off the stage never reaches the camera
+          li.style.transform = `translate(-50%, -50%) perspective(${P}px) translate3d(${(P * Math.sin(r)).toFixed(1)}px, 0, ${(P - P * Math.cos(r)).toFixed(1)}px) rotateY(${(-a).toFixed(2)}deg)`;
+          li.style.opacity = out ? '0' : '1';
+          li.style.setProperty('--dim', Math.min(0.26, Math.abs(k) * 0.09).toFixed(3));
+          li.style.zIndex = String(50 - Math.round(Math.abs(k) * 4));
+          li.style.pointerEvents = out ? 'none' : '';
+        });
+      };
+      // ease out with a small overshoot: the wall settles into place
+      const ease = (t) => { const c = 1.1; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+      const tick = (now) => {
+        if (!live()) { raf = 0; return; }
+        const t = Math.min(1, (now - t0) / dur);
+        pos = from + (to - from) * ease(t); draw(); setFront(wrap(Math.round(pos)));
+        if (t < 1) { raf = requestAnimationFrame(tick); return; }
+        raf = 0; pos = to; draw();
+      };
+      const turn = (target) => { from = pos; to = target; t0 = performance.now(); dur = 700 + Math.min(4, Math.abs(to - from)) * 130; if (!raf) raf = requestAnimationFrame(tick); };
+      engine = {
+        step: (k) => turn(Math.round(to) + k),
+        show: (i) => { const k = Math.round(off(i, Math.round(to))); if (k) turn(Math.round(to) + k); },
+        target: () => wrap(Math.round(to)),
+        busy: () => !!raf || !!(dr && dr.moved),
+        setup: () => { measure(); draw(); }, resize: () => { measure(); draw(); },
+      };
+      // a drag (mouse) or a sideways swipe (touch) moves the wall with the pointer, then lets go into the nearest card;
+      // a quick flick carries on one card. The stage hands vertical panning to the page
+      stage.addEventListener('pointerdown', (e) => { if (e.button === 0) dr = { x: e.clientX, y: e.clientY, id: e.pointerId, p: pos, hist: [], moved: false }; });
+      stage.addEventListener('pointermove', (e) => {
+        if (!dr || e.pointerId !== dr.id) return;
+        if (!dr.moved) {
+          const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
+          if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+          dr.moved = true; takeOver(); if (raf) { cancelAnimationFrame(raf); raf = 0; }
+          dr.p = pos; dr.x = e.clientX; stage.classList.add('is-drag');
+          try { stage.setPointerCapture(e.pointerId); } catch (err) { /* the press already ended */ }
+        }
+        dr.hist.push([e.timeStamp, e.clientX]); if (dr.hist.length > 8) dr.hist.shift();   // the last moves, for the speed at letting go
+        pos = to = dr.p - (e.clientX - dr.x) / unit();
+        draw(); setFront(wrap(Math.round(pos)));
+      });
+      const drop = (e) => {
+        if (!dr || e.pointerId !== dr.id) return;
+        const g = dr; dr = null; if (!g.moved) return;
+        suppress = true; stage.classList.remove('is-drag');
+        // the speed over the last tenth of a second, in cards per second; held still before letting go, there is no flick
+        const last = g.hist[g.hist.length - 1], first = last && g.hist.find((h) => last[0] - h[0] <= 100);
+        const v = last && e.timeStamp - last[0] < 120 && last[0] > first[0] ? ((first[1] - last[1]) / unit()) * 1000 / (last[0] - first[0]) : 0;
+        turn(Math.round(pos + Math.max(-1, Math.min(1, v * 0.15))));
+      };
+      stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
+      // a sideways trackpad swipe turns it one card; an up-and-down scroll stays with the page
+      stage.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+        e.preventDefault(); const now = performance.now(); if (now - accT > 300) acc = 0; accT = now;
+        acc += e.deltaX; if (Math.abs(acc) < 50 || raf) return;
+        takeOver(); engine.step(acc > 0 ? 1 : -1); acc = 0;
+      }, { passive: false });
     } else {
       // the drums. The motion blur is one SVG filter per reel that blurs along the spin only, as strong as the reel is fast
       const STEP = H ? 34 : 30, PERSP = H ? 1800 : 1600, GAP = H ? 18 : 14;   // degrees between cards, camera distance, px between neighbours

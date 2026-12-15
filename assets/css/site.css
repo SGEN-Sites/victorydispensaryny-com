@@ -451,7 +451,7 @@ main:focus { outline: none; }
 .lcard { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 230px; border-radius: 20px; text-decoration: none; box-shadow: inset 0 0 0 1px var(--line); }
 .lcard--xl { grid-column: span 2; grid-row: span 2; min-height: 480px; }
 .lcard__ph { position: absolute; inset: 0; z-index: -2; }
-.lcard__ph img { width: 100%; height: 100%; object-fit: cover; transition: transform .9s var(--ease); }
+.lcard__ph img { width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); transition: transform .9s var(--ease); }
 .lcard:hover .lcard__ph img { transform: scale(1.07); }
 .lcard::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(5, 14, 8, .1) 15%, rgba(5, 14, 8, .9)); }
 .lcard__txt { padding: 20px 22px; }
@@ -1050,8 +1050,9 @@ main:focus { outline: none; }
 .fx-prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; transform: scaleX(0); transform-origin: 0 50%;
   background: linear-gradient(90deg, rgba(255, 204, 0, .2), var(--gold) 70%, #FFF3BF); box-shadow: 0 0 10px rgba(255, 204, 0, .45); }
 
-/* ---- the lineup reel (js/fx.js block 6): one set of ten category cards in three formats, set by data-reel.
-     v     a drum turning top to bottom, the caption beside the card in front (the home page)
+/* ---- the lineup reel (js/fx.js block 6): one set of ten category cards in four formats, set by data-reel.
+     c     the curve (the home page): a wall of pictures bending around the visitor, right across the window
+     v     a drum turning top to bottom, the caption beside the card in front
      h     the same drum on its side, the caption under the card in front
      rail  a flat shelf that scrolls sideways and snaps each card to the middle
    The script writes each card's place (transform, opacity, --dim) as it moves. This lays each format out, dims the
@@ -1080,6 +1081,28 @@ main:focus { outline: none; }
 .fx .reel--h.is-reel .reel__title, .fx .reel--h.is-reel .reel__meta { display: none; }
 .fx .reel--h.is-reel .reel__blurb { margin: 10px auto 0; }
 .fx .reel--h.is-reel .reel__ctas, .fx .reel--h.is-reel .reel__ctrl { margin-top: 22px; }
+/* c: the curve. The stage spans the window and fades out smoothly at both sides and under the reflections. The cards are photos only (their
+   names stay in the links for screen readers) over a faint reflection, and the caption under the curve names the
+   card in front */
+.fx .reel--c.is-reel { --reel-w: clamp(220px, 19vw, 280px); --fade: 20%; }
+.fx .reel--c.is-reel .reel__stage { position: relative; width: var(--bleed, 100vw); margin-left: calc(50% - var(--bleed, 100vw) / 2); height: var(--reel-h, 480px); overflow: hidden; touch-action: pan-y; cursor: grab;
+  -webkit-mask: linear-gradient(90deg, transparent, rgba(0, 0, 0, .3) calc(var(--fade) * .3), rgba(0, 0, 0, .78) calc(var(--fade) * .65), #000 var(--fade), #000 calc(100% - var(--fade)), rgba(0, 0, 0, .78) calc(100% - var(--fade) * .65), rgba(0, 0, 0, .3) calc(100% - var(--fade) * .3), transparent), linear-gradient(180deg, #000 74%, transparent); -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, transparent, rgba(0, 0, 0, .3) calc(var(--fade) * .3), rgba(0, 0, 0, .78) calc(var(--fade) * .65), #000 var(--fade), #000 calc(100% - var(--fade)), rgba(0, 0, 0, .78) calc(100% - var(--fade) * .65), rgba(0, 0, 0, .3) calc(100% - var(--fade) * .3), transparent), linear-gradient(180deg, #000 74%, transparent); mask-composite: intersect; }
+.fx .reel--c.is-reel .reel__stage.is-drag { cursor: grabbing; }
+.fx .reel--c.is-reel .reel__list { position: absolute; inset: 0; display: block; }
+.fx .reel--c.is-reel .reel__item { position: absolute; left: 50%; top: 42%; width: var(--reel-w); will-change: transform, opacity; }
+.fx .reel--c.is-reel .reel__card { height: auto; padding: 0; border-radius: 18px; background: none; -webkit-box-reflect: below 12px linear-gradient(transparent 60%, rgba(255, 255, 255, .22)); }
+.fx .reel--c.is-reel .reel__card:hover, .fx .reel--c.is-reel .reel__card:focus-visible { background: none; }
+.fx .reel--c.is-reel .reel__ph { border-radius: 18px; }
+.fx .reel--c.is-reel .reel__item.is-front .reel__card { box-shadow: 0 34px 70px -30px rgba(255, 204, 0, .5); }
+.fx .reel--c.is-reel .reel__item.is-front .reel__ph { box-shadow: 0 0 0 2px rgba(255, 204, 0, .8); }
+.fx .reel--c.is-reel .reel__txt { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fx .reel--c.is-reel .reel__cap { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; text-align: center; }
+.fx .reel--c.is-reel .reel__info { flex: 0 0 100%; }
+.fx .reel--c.is-reel .reel__meta { margin-top: 10px; font-size: .92rem; }
+.fx .reel--c.is-reel .reel__title { margin-top: 12px; font-size: clamp(2.3rem, 4vw, 3.6rem); }
+.fx .reel--c.is-reel .reel__blurb { margin: 8px auto 0; }
+.fx .reel--c.is-reel .reel__ctas, .fx .reel--c.is-reel .reel__ctrl { margin-top: 22px; }
 /* rail: a real sideways scroller; the script steps back the cards off the middle */
 .fx .reel--rail.is-reel { --reel-w: clamp(220px, 19vw, 270px); }
 .fx .reel--rail.is-reel .reel__stage { position: relative; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; cursor: grab;
@@ -1095,17 +1118,18 @@ main:focus { outline: none; }
 .fx .reel--rail.is-reel .reel__prog i { display: block; height: 100%; background: var(--gold); transform-origin: 0 50%; transform: scaleX(var(--p, .1)); }
 .fx .reel--rail.is-reel .reel__ctrl { margin-top: 0; }
 /* the two sideways formats point their arrows left and right */
-.fx .reel--h.is-reel .reel__btn--prev .ic, .fx .reel--rail.is-reel .reel__btn--prev .ic { transform: rotate(90deg); }
-.fx .reel--h.is-reel .reel__btn--next .ic, .fx .reel--rail.is-reel .reel__btn--next .ic { transform: rotate(-90deg); }
+.fx .reel--c.is-reel .reel__btn--prev .ic, .fx .reel--h.is-reel .reel__btn--prev .ic, .fx .reel--rail.is-reel .reel__btn--prev .ic { transform: rotate(90deg); }
+.fx .reel--c.is-reel .reel__btn--next .ic, .fx .reel--h.is-reel .reel__btn--next .ic, .fx .reel--rail.is-reel .reel__btn--next .ic { transform: rotate(-90deg); }
 @media (max-width: 899px) {
   .fx .reel--v.is-reel { --reel-w: min(62vw, 250px); grid-template-columns: 1fr; gap: 16px; }
   .fx .reel--v.is-reel .reel__cap { text-align: center; }
   .fx .reel--v.is-reel .reel__blurb { margin-inline: auto; }
   .fx .reel--v.is-reel .reel__ctas, .fx .reel--v.is-reel .reel__ctrl { justify-content: center; }
   .fx .reel--h.is-reel { --reel-w: min(58vw, 240px); }
+  .fx .reel--c.is-reel { --reel-w: min(46vw, 230px); --fade: 12%; }
   .fx .reel--rail.is-reel { --reel-w: min(66vw, 250px); }
 }
-@media (max-width: 760px) { .fx .reel--h.is-reel .reel__ctas { flex: 0 0 100%; } }
+@media (max-width: 760px) { .fx .reel--h.is-reel .reel__ctas, .fx .reel--c.is-reel .reel__ctas { flex: 0 0 100%; } }
 
 /* ---- refractor parallel: on a fine pointer the hovered trading card's edge turns into a slow green-to-gold foil, and a
    soft foil band drifts across the photo with the pointer (the tilt code in site.js already writes --px and --py) */

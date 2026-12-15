@@ -100,9 +100,16 @@ const GRAD = {
   'type-sativa': 'AI-generated image: a tall, light green cannabis flower bud with orange pistils on a wooden table at night',
   'type-hybrid': 'AI-generated image: a green and violet cannabis flower bud with orange pistils on a wooden table at night',
   'type-cbd': 'AI-generated image: a light green hemp flower bud beside a small dropper bottle on a wooden table at night',
+  'learn-hub': 'AI-generated image: an open notebook with blank pages, a magnifying glass and three small jars of cannabis flower on a wooden table at night',
+  'learn-cbd': 'AI-generated image: a dropper bottle with a blank label beside a hemp leaf, a cup of tea and a lit candle on a wooden table at night',
+  'learn-terp': 'AI-generated image: a cannabis flower bud among sliced lemon and orange, pine sprigs, lavender and black peppercorns on a wooden table at night',
+  'learn-cann': 'AI-generated image: a macro close-up of a cannabis flower covered in glistening trichomes',
+  'learn-strains': 'AI-generated image: five different cannabis flower buds in small dishes, in a row on a wooden table at night',
+  'learn-rules': 'AI-generated image: a judge’s gavel beside cannabis buds and a sealed pouch with a blank label on a wooden table at night',
+  'learn-visit': 'AI-generated image: a wallet with a blank card, a paper pickup bag and a set of keys on a wooden counter at night',
 };
 // the AI-generated images (labelled in their alt text, data-ai and the footer); the rest are graded stock photos
-const GEN = new Set(['wetcourt', 'bundle', 'type-indica', 'type-sativa', 'type-hybrid', 'type-cbd']);
+const GEN = new Set(['wetcourt', 'bundle', 'type-indica', 'type-sativa', 'type-hybrid', 'type-cbd', 'learn-hub', 'learn-cbd', 'learn-terp', 'learn-cann', 'learn-strains', 'learn-rules', 'learn-visit']);
 function photo(n, { cls = '', sizes = '100vw', eager = false, alt } = {}) {
   const [w, h] = dims(SRC + `assets/img/g-${n}-1920.webp`);
   const a = alt === undefined ? GRAD[n] : alt;
@@ -160,9 +167,9 @@ const NAV_LEARN = [
   ['faq/', 'FAQ', 'Answers from across the site'],
 ];
 const ARTICLES = [
-  ['cbd-for-stress/', 'cbd-for-stress.html', 'nightout'],
-  ['terpene-profile/', 'terpene-profile.html', 'sparklers'],
-  ['understanding-cannabinoids/', 'understanding-cannabinoids.html', 'court'],
+  ['cbd-for-stress/', 'cbd-for-stress.html', 'learn-cbd'],
+  ['terpene-profile/', 'terpene-profile.html', 'learn-terp'],
+  ['understanding-cannabinoids/', 'understanding-cannabinoids.html', 'learn-cann'],
 ];
 const TICKER = ['Open 7 days · 10 AM to 11 PM', 'This is what winning feels like.', 'Licensed adult-use dispensary · OCM-CAURD-25-000324', '3655 E Tremont Ave · Bronx, NY 10465', 'Premium cannabis for champions', '21+ · bring a valid ID', `${PRODUCTS.length} products on the menu`];
 
@@ -247,7 +254,7 @@ ${col('Victory', [['about-us/', 'About us'], ['daily-deals/', 'Our deals'], ['re
 <div class="wrap ftr__legal">
 <p class="ftr__lic">${F.legal} · Conditional Adult-Use Retail Dispensary (${F.program}) · NYS license ${F.license}</p>
 <p class="ftr__warn">${esc(WARNING)}</p>
-<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court, the product bundle on the table and the strain-type flower close-ups are AI-generated.</p>
+<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court, the product bundle on the table, the strain-type flower close-ups and the pictures on the education cards and articles are AI-generated.</p>
 <p class="ftr__links"><span>© 2026 Victory Dispensary</span><a href="${L('privacy-policy/')}">Privacy policy</a><a href="${L('terms-of-service/')}">Terms of service</a><a href="${L('sitemap/')}">Site map</a></p>
 </div>
 <div class="ftr__fin" data-finale aria-hidden="true"><span class="ftr__word" data-word="Victory">Victory</span></div></footer>`;
@@ -323,7 +330,10 @@ function editorial(b, { toc = true } = {}) {
 ${withToc ? `<aside class="ed__toc"><details class="toc" open data-toc><summary>On this page <small>${secs.length} sections</small>${ic('chev')}</summary><ol>${secs.map((s, i) => `<li><a href="#${s.id}"><span>${pad(i + 1)}</span>${esc(s.h2)}</a></li>`).join('')}</ol></details></aside>` : ''}
 <div class="ed__body prose">${b.intro ? `<div class="ed__intro">${secs.length > 1 ? `<div class="ed__txt" id="${iid}" data-clamp="7">${fill(b.intro)}</div>${more(iid)}` : `<div class="ed__txt">${fill(b.intro)}</div>`}</div>` : ''}${secs.map((s, i) => edSection(s, i, secs.length > 1)).join('')}</div></div>`;
 }
-const learnCard = (h, t, s, img, cls = '') => `<a class="lcard${cls ? ' ' + cls : ''} rv" href="${L(h)}"><span class="lcard__ph">${photo(img, { alt: '', sizes: '(max-width: 700px) 100vw, 33vw' })}</span><span class="lcard__txt"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span>${ic('arrow', 'lcard__go')}</a>`;
+// the article and guide cards. Each picture shows what its page covers; an AI-generated one keeps its label in the alt
+// text, and the link is named by its title. FOCUS lowers the crop for pictures whose subject sits low in the frame
+const FOCUS = { 'learn-hub': '50% 70%', 'learn-cbd': '50% 90%', 'learn-terp': '50% 80%', 'learn-strains': '50% 92%', 'learn-rules': '50% 80%', 'learn-visit': '50% 100%' };
+const learnCard = (h, t, s, img, cls = '') => `<a class="lcard${cls ? ' ' + cls : ''} rv" href="${L(h)}" aria-label="${esc(s ? `${t}, ${s}` : t)}"><span class="lcard__ph"${FOCUS[img] ? ` style="--pos: ${FOCUS[img]}"` : ''}>${photo(img, { ...(GEN.has(img) ? {} : { alt: '' }), sizes: '(max-width: 700px) 100vw, 33vw' })}</span><span class="lcard__txt"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span>${ic('arrow', 'lcard__go')}</a>`;
 
 function rewardsBand(sec) {
   const tile = (t) => { const m = t.big.match(/^(\d+)(.*)$/); return `<li class="tile rv"><b class="tile__big">${m ? `<span data-count="${m[1]}">${m[1]}</span>${m[2]}` : t.big}</b><span class="tile__unit">${t.unit}</span><span class="tile__text">${t.text}</span></li>`; };
@@ -370,15 +380,16 @@ function homeSource() {
   return { ...b, why: { line: why[0], items: [0, 1, 2, 3].map((i) => [why[1 + i * 2], why[2 + i * 2]]) } };
 }
 
-// the category lineup (js/fx.js block 6 runs it). The home page uses h, the horizontal ring the owner picked from three
-// formats; the script still knows v (a vertical reel) and rail (a sideways shelf that snaps). Without the script it is a plain grid of cards.
 // the strain-type picker: a row of photo panels where the open one follows the pointer and keyboard focus (site.js),
 // and compact photo bands on phones. Panel photos are AI-generated and labelled.
 function teams() {
   return `<div class="tacc" data-tacc>${TYPES.map((t, i) => { const n = PRODUCTS.filter((p) => p.type === t.slug).length, lab = typeLabel(t.slug);
     return `<a class="tacc__p tacc__p--${t.slug}${i ? '' : ' is-open'}" href="${L(`shop/${t.slug}/`)}" aria-label="${lab}: ${n} items on the menu"><span class="tacc__ph">${photo(`type-${t.slug}`, { sizes: '(max-width: 760px) 100vw, 52vw' })}</span><span class="tacc__body"><span class="tacc__n"><b>${n}</b> items on the menu</span><span class="tacc__label">${lab}</span><span class="tacc__go">Shop ${lab}${ic('arrow')}</span></span>${ic('arrow', 'tacc__arr')}</a>`; }).join('')}</div>`;
 }
-function lineup(mode = 'h') {
+// the category lineup (js/fx.js block 6 runs it). The home page uses c, the curve the owner picked: a wall of pictures that
+// bends around the visitor right across the window. The script still knows h (a horizontal ring), v (a vertical reel)
+// and rail (a sideways shelf that snaps). Without the script it is a plain grid of cards.
+function lineup(mode = 'c') {
   const c0 = CATS[0];
   return `<div class="reel reel--${mode} rv" data-reel="${mode}">
 <div class="reel__stage" data-reel-stage><ol class="reel__list" aria-label="Categories">${CATS.map((c) => `<li class="reel__item" data-blurb="${esc(c.blurb)}"><a class="reel__card" href="${L(`shop/${c.slug}/`)}"><span class="reel__ph">${med(c)}</span><span class="reel__txt"><span class="reel__name">${c.label}</span><span class="reel__count"><b>${c.count}</b> items</span></span></a></li>`).join('')}</ol></div>
@@ -442,10 +453,10 @@ ${storeBlock(7)}
 
 <section class="sec"><div class="wrap">
 ${shead({ sec: 8, k: 'Film room', t: 'Learn before you buy.', lede: 'Guides and articles from Victory, plus quick references built from the menu.' })}
-<div class="learn">${learnCard('education/', 'Education hub', body('education.html').h1.split(' | ')[0], 'floodlights', 'lcard--xl')}
+<div class="learn">${learnCard('education/', 'Education hub', body('education.html').h1.split(' | ')[0], 'learn-hub', 'lcard--xl')}
 ${ARTICLES.map(([h, f, img]) => learnCard(h, body(f).h1, 'Article', img)).join('')}
-${learnCard('strain-guide/', 'Strain guide', 'Every strain on the menu, by type', 'dribble')}
-${learnCard('ny-cannabis-rules/', 'NY cannabis rules', 'Age, limits and where to consume', 'wetcourt')}</div>
+${learnCard('strain-guide/', 'Strain guide', 'Every strain on the menu, by type', 'learn-strains')}
+${learnCard('ny-cannabis-rules/', 'NY cannabis rules', 'Age, limits and where to consume', 'learn-rules')}</div>
 </div></section>
 
 <section class="sec playbook" id="playbook"><div class="wrap playbook__grid">
@@ -502,19 +513,19 @@ function educationPage() {
   const mod = `<section class="sec"><div class="wrap">
 ${shead({ k: 'Study hall', t: 'Start here.', lede: 'Articles from Victory and quick references built from the live menu.' })}
 <div class="learn learn--4">${ARTICLES.map(([h, f, img]) => learnCard(h, body(f).h1, 'Article', img)).join('')}
-${learnCard('strain-guide/', 'Strain guide', 'Every strain on the menu, by type', 'dribble')}${learnCard('product-guide/', 'Product guide', 'Formats, sizes and price ranges', 'court')}${learnCard('ny-cannabis-rules/', 'NY cannabis rules', 'Age, limits and where to consume', 'wetcourt')}${learnCard('first-visit/', 'Your first visit', 'What to bring and what to expect', 'crew')}${learnCard('faq/', 'FAQ', 'Answers from across the site', 'floodlights')}</div></div></section>`;
+${learnCard('strain-guide/', 'Strain guide', 'Every strain on the menu, by type', 'learn-strains')}${learnCard('product-guide/', 'Product guide', 'Formats, sizes and price ranges', 'bundle')}${learnCard('ny-cannabis-rules/', 'NY cannabis rules', 'Age, limits and where to consume', 'learn-rules')}${learnCard('first-visit/', 'Your first visit', 'What to bring and what to expect', 'learn-visit')}${learnCard('faq/', 'FAQ', 'Answers from across the site', 'floodlights')}</div></div></section>`;
   sourcePage('education/', 'education.html', { k: 'Education', crumb: 'Education', line: 'Learn. Explore. Enjoy Responsibly.', sub: 'Where passion meets premium cannabis.', img: 'floodlights', ctas: btn(L('strain-guide/'), 'Strain guide') + btn(L('ny-cannabis-rules/'), 'NY cannabis rules', { v: 'ghost' }) }, mod);
 }
 
 function articlePages() {
-  const next = { 'cbd-for-stress/': ['shop/cbd/', 'Shop CBD products'], 'terpene-profile/': ['strain-guide/', 'Open the strain guide'], 'understanding-cannabinoids/': ['product-guide/', 'Open the product guide'] };
+  const next = { 'cbd-for-stress/': ['shop/cbd/', 'Shop CBD products', 'type-cbd'], 'terpene-profile/': ['strain-guide/', 'Open the strain guide', 'learn-strains'], 'understanding-cannabinoids/': ['product-guide/', 'Open the product guide', 'bundle'] };
   for (const [route, file, img] of ARTICLES) {
     R = '../';
     const b = body(file); const m = meta(file);
     const others = ARTICLES.filter((a) => a[0] !== route);
     const main = phero({ k: 'Article · Victory education', h1: b.h1, img, trail: [['Education', 'education/'], [b.h1.split(':')[0]]], small: true })
       + `<section class="sec sec--ed">${editorial(b, { toc: false })}</section>
-<section class="sec"><div class="wrap">${shead({ k: 'Keep learning', t: 'Next up.' })}<div class="learn learn--3">${others.map(([h, f, im]) => learnCard(h, body(f).h1, 'Article', im)).join('')}${learnCard(next[route][0], next[route][1], 'From the menu', 'dribble')}</div></div></section>`;
+<section class="sec"><div class="wrap">${shead({ k: 'Keep learning', t: 'Next up.' })}<div class="learn learn--3">${others.map(([h, f, im]) => learnCard(h, body(f).h1, 'Article', im)).join('')}${learnCard(next[route][0], next[route][1], 'From the menu', next[route][2])}</div></div></section>`;
     write(route, layout({ route, title: m.title, desc: m.description, main, cls: 'pg-article', canonical: F.site + route }));
   }
 }

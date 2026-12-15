@@ -451,7 +451,7 @@ main:focus { outline: none; }
 .lcard { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 230px; border-radius: 20px; text-decoration: none; box-shadow: inset 0 0 0 1px var(--line); }
 .lcard--xl { grid-column: span 2; grid-row: span 2; min-height: 480px; }
 .lcard__ph { position: absolute; inset: 0; z-index: -2; }
-.lcard__ph img { width: 100%; height: 100%; object-fit: cover; transition: transform .9s var(--ease); }
+.lcard__ph img { width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); transition: transform .9s var(--ease); }
 .lcard:hover .lcard__ph img { transform: scale(1.07); }
 .lcard::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(5, 14, 8, .1) 15%, rgba(5, 14, 8, .9)); }
 .lcard__txt { padding: 20px 22px; }
