@@ -75,9 +75,9 @@ export const CATS = [
   { slug: 'edibles', label: 'Edibles', col: 'edible', med: 'c-edible.webp', live: 'collection/edible', blurb: 'Gummies, chews and more. Effects arrive later and last longer: start low, go slow.' },
   { slug: 'concentrates', label: 'Concentrates', col: 'extract', med: 'c-extract.webp', live: 'collection/extract', blurb: 'Small amounts, big potency. Ask the team before your first one.' },
   { slug: 'tinctures', label: 'Tinctures', col: 'tincture', med: 'c-tincture.webp', live: 'collection/tincture', blurb: 'Measured drops. Check the label for the serving size and the cannabinoid ratio.' },
-  { slug: 'beverages', label: 'Beverages', col: 'beverage', med: null, live: 'collection/beverage', blurb: 'Infused drinks, dosed like edibles. Pace yourself.' },
+  { slug: 'beverages', label: 'Beverages', col: 'beverage', med: null, medPick: 'Pineapple Mango', live: 'collection/beverage', blurb: 'Infused drinks, dosed like edibles. Pace yourself.' },
   { slug: 'topicals', label: 'Topicals', col: 'cbd', topical: true, med: 'c-topical.webp', live: 'collection/cbd', blurb: 'Balms and body care, applied to the skin.' },
-  { slug: 'cbd', label: 'CBD', col: 'cbd', med: null, live: 'collection/cbd', blurb: 'Cannabidiol products for a CBD-forward routine.' },
+  { slug: 'cbd', label: 'CBD', col: 'cbd', med: 'c-cbd.webp', live: 'collection/cbd', blurb: 'Cannabidiol products for a CBD-forward routine.' },
   { slug: 'merch', label: 'Merch & Gear', short: 'Merch', col: 'merch', med: null, live: 'collection/merch', blurb: 'Papers, lighters, batteries, apparel and more.' },
 ];
 const COL2CAT = { flower: 'flower', preroll: 'pre-rolls', cartridge: 'vapes', edible: 'edibles', extract: 'concentrates', tincture: 'tinctures', beverage: 'beverages', cbd: 'cbd', merch: 'merch' };
@@ -133,9 +133,14 @@ export const PRODUCTS = Object.entries(TXT).map(([url, t], order) => {
 export const catOf = (slug) => CATS.find((c) => c.slug === slug);
 export const productsIn = (c) => (c.topical ? PRODUCTS.filter((p) => p.topical) : PRODUCTS.filter((p) => p.cat === c.slug));
 
-// a medallion for categories without their own art: the first real product photo in that category
+// a medallion for categories without their own art: a named product photo that has no background (medPick),
+// else the first real product photo in that category. c-cbd.webp is Hepworth CBD Body Oil, cut out of its menu photo.
 for (const c of CATS) {
-  if (!c.med) { const p = productsIn(c).find((x) => x.img && !x.stock); c.medProd = p ? p.img : null; }
+  if (!c.med) {
+    const p = c.medPick ? productsIn(c).find((x) => x.img && x.name.startsWith(c.medPick)) : productsIn(c).find((x) => x.img && !x.stock);
+    if (c.medPick && !p) throw new Error(`medallion product not found: ${c.slug} / ${c.medPick}`);
+    c.medProd = p ? p.img : null;
+  }
   c.count = productsIn(c).length;
 }
 

@@ -4,7 +4,7 @@ A redesign concept for **victorydispensaryny.com** (Victory Dispensary LLC, 3655
 This is a **preview**, not the live site. Every page is `noindex` and `robots.txt` disallows crawling.
 
 ## The concept: Under the Lights
-Bronx championship culture meets a premium after-hours lounge. The site reads like a night game: a dark pitch with turf stripes, gold floodlight beams, a stadium-program grid with jersey numerals ("SEC 02 · THE MENU"), a live scoreboard in the hero, a ribbon ticker, a category podium, trading-card product cards, and full-bleed team-banner bands (gold for deals, green for rewards) with curved edges. A cannabis leaf, echoing the leaf in Victory's logo, is the brand device: hero outline, team-card watermark, potency meter, bullet marks and seal.
+Bronx championship culture meets a premium after-hours lounge. The site reads like a night game: a dark pitch with turf stripes, gold floodlight beams, a stadium-program grid with jersey numerals ("SEC 02 · THE MENU"), a live scoreboard in the hero, a ribbon ticker, a category podium, trading-card product cards, and full-bleed team-banner bands (gold for deals, green for rewards) with curved edges. A cannabis leaf, echoing the leaf in Victory's logo, is the brand device: page-hero outlines, team-card watermark, potency meter, bullet marks and seal.
 
 ## What the reforge changed
 - **Platform:** WordPress/Elementor removed. Static HTML, one CSS file and one JS file with zero dependencies (`assets/css/site.css`, `assets/js/site.js`).
@@ -15,9 +15,15 @@ Bronx championship culture meets a premium after-hours lounge. The site reads li
   - Sofia Sans Condensed carries labels and buttons; Sofia Sans is for reading.
   - It is a free Google Font (SIL Open Font License), self-hosted, and size-matched to the earlier Roboto design, so headlines keep the same size and line breaks.
   - Victory's current site uses Roboto and Roboto Slab; that pairing was option A.
-- **Brand device:** a cannabis leaf replaced the V mark everywhere it appeared: the hero outlines, section-label marks, ribbon and marquee separators, the deals seal, the pickup-bar badge, the potency meter and the card watermarks. The leaf is a licensed premium stock vector from Magnific (item 392273133), redrawn into the site's icon set. The downloaded file itself is not in this repo.
+- **Brand device:** a cannabis leaf replaced the V mark everywhere it appeared: the page-hero outlines, section-label marks, ribbon and marquee separators, the deals seal, the pickup-bar badge, the potency meter and the card watermarks. The large leaf outline was taken out of the home hero. The leaf is a licensed premium stock vector from Magnific (item 392273133), redrawn into the site's icon set. The downloaded file itself is not in this repo.
 - **Hero video:** Victory's existing hero video, re-encoded to 10.2 MB (desktop) and 4.4 MB (mobile). It has a pause control, does not play under reduced motion or Data Saver, and pauses off screen.
-- **Imagery:** 7 Freepik stock photos (night courts, floodlights, friends out at night) color-graded in Magnific to one look: warm, high contrast, deep shadows, glowing highlights, light grain. One image, the empty rain-soaked court, is AI-generated; it is labelled in its alt text, a `data-ai` attribute and the footer. The logo, category medallions and every product photo are Victory's own.
+- **Home hero layouts (to choose from):**
+  - **A · Full Bleed** (the default): the video fills the hero, with the headline over it and the scoreboard along the bottom.
+  - **B · Jumbotron:** the video sits in a framed stadium screen beside the headline. On phones the screen comes first.
+  - **C · Widescreen:** a centred headline and buttons, then the video in a wide letterbox screen with the scoreboard docked on it.
+  - Switch with the round button at the bottom left of the home page, or add `?hero=a`, `?hero=b` or `?hero=c` to the home page address. The browser remembers the choice.
+  - The switcher exists only for this preview and comes out once a layout is picked.
+- **Imagery:** 7 Freepik stock photos (night courts, floodlights, friends out at night) color-graded in Magnific to one look: warm, high contrast, deep shadows, glowing highlights, light grain. One image, the empty rain-soaked court, is AI-generated; it is labelled in its alt text, a `data-ai` attribute and the footer. The logo, category medallions and every product photo are Victory's own. The Beverages and CBD medallions show a product on white rather than a photo with a background: the Ayrloom Pineapple Mango can, and the Hepworth CBD body oil bottle, cut out of its menu photo with Magnific's background removal. One product photo, High Falls Canna Garlic Breath, had a thin black line down its right edge; that one-pixel column was made white.
 - **Shopping flow:** every category and "shop now" button opens a page on this site that lists real products. There are 10 category menus, indica/sativa/hybrid menus, 71 brand pages and 280 product pages, each with its photo, price, size and potency as listed on Victory's live menu. The type chips, brand filter, search and sort all run on the page and keep their state in the URL. "Add" and "Add to cart on the live menu" open that exact product on `shop.victorydispensaryny.com`, where the cart and checkout live. Topicals, which the live site linked to an empty collection, now lists the topical products the menu actually carries.
 - **Copy:** all source copy is carried over word for word. The live pages end in widgets (category list, product cards with old prices, rewards box) that were part of the captured text. Those are rebuilt as real modules, and the home page's "why choose Victory" block has its own section. Em dashes in captured copy (including one in the footer health warning) became spaced en dashes. Only the punctuation changed.
 - **Kept URLs:** `/`, `/about-us/`, `/daily-deals/`, `/events/`, `/education/`, `/cbd-for-stress/`, `/terpene-profile/`, `/understanding-cannabinoids/`, `/privacy-policy/`, `/terms-of-service/`.
@@ -54,10 +60,11 @@ The new structure follows patterns common to leading cannabis retail and lifesty
 - **Menu data:** prices, potency and stock are as listed on the live menu on December 15, 2026. The live menu stays the source of truth, and every product page says so.
 - **Name change:** the rewards program is called "Rewards". An earlier preview used an invented name ("Victory League"), which was dropped.
 - **Leaf vector licence:** the leaf is a premium stock vector licensed through a Magnific Premium subscription. Confirm the licence covers Victory's live site before launch.
+- **Menu photos that don't match their product:** Hepworth's CBD Body Oil with Lemongrass uses the same photo as the Lavender body oil, and Hepworth's CBD Lip Balm with Lavender shows a THC lip balm. Both are shown as the live menu lists them.
 - **Missing source page:** `/terms-conditions/` could not be captured from the live site, so it was not rebuilt. `/terms-of-service/` was.
 
 ## Not built
 These need content only Victory holds: careers, press, customer reviews, an accessibility statement and delivery ordering.
 
 ## Build
-`node src/build.mjs` writes `dist/` (398 pages including the 404). `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.
+`node src/build.mjs` writes `dist/`: 397 pages including the 404, plus the two forwarding pages. `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.

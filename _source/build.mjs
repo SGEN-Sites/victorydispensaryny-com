@@ -211,6 +211,16 @@ function gate() {
 </div></div>`;
 }
 
+// Preview-only hero layout switcher (home page). Remove it, the inline script in the hero and the html[data-hero-layout] CSS once a layout is chosen.
+// The attribute must not be named data-hero: site.js finds the hero section with [data-hero].
+const HERO_OPTIONS = [
+  ['a', 'Full Bleed', 'The video fills the hero. Headline over it, scoreboard along the bottom.'],
+  ['b', 'Jumbotron', 'The video framed as a stadium screen beside the headline (above it on phones).'],
+  ['c', 'Widescreen', 'Centered headline and buttons, then the video in a wide letterbox screen with the scoreboard docked on it.'],
+];
+function heroSwitch() {
+  return `<div class="hsw" data-hsw><div class="hsw__p" id="hsw-p" hidden><p class="hsw__h">Hero layouts <small>Preview</small></p>${HERO_OPTIONS.map(([k, name, what]) => `<button type="button" class="hsw__o" data-hsw-set="${k}" aria-pressed="${k === 'a'}"><b>${k.toUpperCase()} · ${name}</b><small>${what}</small></button>`).join('')}</div><button type="button" class="hsw__btn" aria-expanded="false" aria-controls="hsw-p" data-hsw-btn><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 14.5h18M11 4v10.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="sr">Hero layout options</span></button></div>`;
+}
 function pickbar() {
   return `<aside class="pickbar" data-pickbar aria-label="Your pickup store" hidden><div class="pickbar__in glass">
 <a class="pickbar__store" href="${L('visit/')}"><span class="pickbar__mark">${ic('v')}</span><span class="pickbar__txt"><small>Pickup at</small><b>Victory<span class="pickbar__loc"> · E Tremont Ave</span></b></span></a>
@@ -348,21 +358,22 @@ function home() {
   const marq = CATS.map((c) => `<a href="${L(`shop/${c.slug}/`)}">${c.label}</a>${ic('v')}`).join('');
   const main = `
 <section class="hero lit" data-hero>
-<div class="hero__media" data-depth="0.1"><video class="hero__video" muted playsinline loop preload="none" poster="${I('hero-poster.jpg')}" data-hero-video data-src-lg="${A('video/hero.mp4')}" data-src-sm="${A('video/hero-m.mp4')}" aria-hidden="true"></video></div>
+<script>try{var h=new URLSearchParams(location.search).get('hero');if(/^[abc]$/.test(h||''))localStorage.setItem('vd-hero',h);else h=localStorage.getItem('vd-hero');if(h==='b'||h==='c')document.documentElement.setAttribute('data-hero-layout',h)}catch(e){}</script>
 <div class="hero__shade" aria-hidden="true"></div><div class="hero__beams" aria-hidden="true"><i></i><i></i><i></i></div><div class="hero__spot" aria-hidden="true"></div>
-<svg class="hero__v" data-depth="-0.06" aria-hidden="true"><use href="#i-v"/></svg>
-<div class="wrap hero__in">
+<div class="wrap hero__grid">
+<div class="hero__screen"><div class="hero__media" data-depth="0.1"><video class="hero__video" muted playsinline loop preload="none" poster="${I('hero-poster.jpg')}" data-hero-video data-src-lg="${A('video/hero.mp4')}" data-src-sm="${A('video/hero-m.mp4')}" aria-hidden="true"></video></div><button type="button" class="hero__pause" data-video-toggle aria-pressed="false" hidden>${ic('pause', 'is-pause')}${ic('play', 'is-play')}<span class="sr">Pause background video</span></button></div>
+<div class="hero__in">
 <h1 class="hero__h1"><span class="hero__kick">${ic('v', 'kicker__v')}${esc(src.h1)}</span><span class="hero__display">This is what <em>winning</em> feels&nbsp;like.</span></h1>
-<p class="hero__line">Premium cannabis for champions. Open 7 days, 10 AM to 11 PM on East Tremont Avenue.</p>
+<p class="hero__line">Premium cannabis for champions. Open 7&nbsp;days, 10&nbsp;AM to 11&nbsp;PM on East Tremont Avenue.</p>
 <div class="ctas">${btn(L('shop/'), 'Shop the menu')}${btn(F.shop, 'Order pickup', { v: 'ghost', ext: true })}</div></div>
-<div class="wrap board-wrap"><dl class="board">
+<div class="board-wrap"><dl class="board">
 <div class="board__cell board__cell--live"><dt>Status</dt><dd data-status-board>Open daily</dd></div>
 <div class="board__cell"><dt>Hours</dt><dd>10 AM to 11 PM</dd></div>
 <div class="board__cell"><dt>Open</dt><dd>7 days</dd></div>
 <div class="board__cell"><dt>On the menu</dt><dd><span data-count="${PRODUCTS.length}">${PRODUCTS.length}</span> items</dd></div>
 <div class="board__cell"><dt>Age</dt><dd>21+</dd></div></dl></div>
-<button type="button" class="hero__pause" data-video-toggle aria-pressed="false" hidden>${ic('pause', 'is-pause')}${ic('play', 'is-play')}<span class="sr">Pause background video</span></button>
-</section>
+</div>
+</section>${heroSwitch()}
 <div class="marq" aria-label="Shop by category"><div class="marq__track">${[0, 1].map((k) => `<p class="marq__set"${k ? ' aria-hidden="true"' : ''}>${k ? marq.replace(/<a /g, '<a tabindex="-1" ') : marq}</p>`).join('')}</div></div>
 
 <section class="sec" id="lineup"><div class="wrap">
