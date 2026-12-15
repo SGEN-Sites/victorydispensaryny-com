@@ -1,765 +1,808 @@
-// Victory Dispensary — static site generator (Node builtins only).  node src/build.mjs  ->  dist/
+// Victory Dispensary redesign v2, "Under the Lights". Static and zero-dependency: node src/build.mjs -> dist/
+// Plan: docs/DESIGN.md. Copy on kept URLs comes word for word from audit/raw via lib/source.mjs; menu data from
+// lib/data.mjs (shop.victorydispensaryny.com, rendered 2026-12-15). New words are navigation and glue only.
 import fs from 'fs';
-import path from 'path';
-import { body, meta } from './lib/source.mjs';
+import { meta as meta0, body as body0 } from './lib/source.mjs';
+import { F, REWARDS, WARNING, SOURCE_HOODS, AREAS, CATS, PRODUCTS, BRANDS, STRAINS, TYPES, catOf, productsIn, slugify } from './lib/data.mjs';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = new URL('../', import.meta.url).pathname;
+const SRC = ROOT + 'src/';
 const DIST = ROOT + 'dist/';
-const F = JSON.parse(fs.readFileSync(ROOT + 'facts/client-facts.json', 'utf8'));
-const PRODUCTS = JSON.parse(fs.readFileSync(ROOT + 'data/products.json', 'utf8'));
-const SHOP = 'https://shop.victorydispensaryny.com';
-const SITE = 'https://victorydispensaryny.com';
-const DIRECTIONS = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('Victory Dispensary, 3655 E Tremont Ave, Bronx, NY 10465');
+const PAGES_BASE = '/victorydispensaryny-com/';
+
+// ---------------------------------------------------------------- utilities
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const pad = (n) => String(n).padStart(2, '0');
+let R = '';
+const L = (p = '') => (R + p) || './';
+const A = (p) => R + 'assets/' + p;
+const I = (f) => A('img/' + f);
+const fill = (h) => h.replace(/\{\{L:([^}]*)\}\}/g, (_, p) => L(p));
+const ROUTES = [];
+const MEMO = new Map();
+const body = (f) => { const k = 'b:' + f; if (!MEMO.has(k)) MEMO.set(k, body0(f)); return MEMO.get(k); };
+const meta = (f) => { const k = 'm:' + f; if (!MEMO.has(k)) MEMO.set(k, meta0(f)); return MEMO.get(k); };
+const at = (route) => { R = '../'.repeat(route.split('/').filter(Boolean).length); };
+const eduAnchor = (prefix) => { const x = body('education.html').sections.find((s) => s.h2.startsWith(prefix)); return x ? '#' + (slugify(x.h2).slice(0, 64) || 'section') : ''; };
 
-// ---------- categories (our URL -> the live shop collection) ----------
-const CATS = [
-  { slug: 'flower', label: 'Flower', cat: 'flower', col: 'flower', img: 'c-flower.png', color: 'gold', blurb: 'Jars, eighths and ounces. Compare cannabinoids, terpenes and cultivation details.' },
-  { slug: 'pre-rolls', label: 'Pre-Rolls', cat: 'preroll', col: 'preroll', img: 'c-preroll.png', color: 'bone', blurb: 'Singles and packs, ready to light. Infused options hit harder: read the label.' },
-  { slug: 'vapes', label: 'Vapes & Carts', cat: 'cartridge', col: 'cartridge', img: 'c-vape.webp', color: 'uv', blurb: 'Live resin, distillate and all-in-ones. Compare extract type and hardware.' },
-  { slug: 'edibles', label: 'Edibles', cat: 'edible', col: 'edible', img: 'c-edible.webp', color: 'brick', blurb: 'Gummies and chews. Start low, go slow: effects take longer and last longer.' },
-  { slug: 'concentrates', label: 'Concentrates', cat: 'extract', col: 'extract', img: 'c-extract.webp', color: 'gold', blurb: 'Rosin, resin and badder. Much stronger than flower: ask the team first.' },
-  { slug: 'tinctures', label: 'Tinctures', cat: 'tincture', col: 'tincture', img: 'c-tincture.webp', color: 'bone', blurb: 'Measured drops with set cannabinoid ratios. Check the label for serving size.' },
-  { slug: 'beverages', label: 'Beverages', cat: 'beverage', col: 'beverage', img: null, color: 'brick', blurb: 'Infused sodas and seltzers. Dosed like edibles: pace yourself.' },
-  { slug: 'topicals', label: 'Topicals', cat: 'topical', col: 'cbd', img: 'c-topical.webp', color: 'uv', blurb: 'Body oils and balms, applied to the skin.' },
-  { slug: 'cbd', label: 'CBD', cat: 'cbd', col: 'cbd', img: null, color: 'gold', blurb: 'Cannabidiol oils, balms and more, for a non-THC-focused routine.' },
-  { slug: 'merch', label: 'Merch & Gear', cat: 'merch', col: 'merch', img: null, color: 'bone', blurb: 'Victory tees, papers, batteries and lighters.' },
-];
-const isTopical = (p) => p.cat === 'cbd' && /body|balm|lotion|cream|salve|lip/i.test(p.name);
-// only products that are live on the shop right now (scraped from its collections); the home picks always count
-const isLive = (p) => !Object.keys(MEDIA).length || !!MEDIA[p.url] || PICKS.some((k) => k.url === p.url);
-const productsFor = (c) => (c.cat === 'topical' ? PRODUCTS.filter(isTopical) : PRODUCTS.filter((p) => p.cat === c.cat)).filter(isLive);
-
-// group size variants into one card
-function group(list) {
-  const m = new Map();
-  for (const p of list) {
-    const k = p.cat + '|' + p.brand + '|' + p.name;
-    if (!m.has(k)) m.set(k, { ...p, variants: [] });
-    m.get(k).variants.push({ size: p.size, url: p.url });
-  }
-  return [...m.values()];
+const DIMS = new Map();
+function dims(file) {
+  if (DIMS.has(file)) return DIMS.get(file);
+  let d = [800, 800];
+  try {
+    const b = fs.readFileSync(file);
+    if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
+      const f = b.toString('ascii', 12, 16);
+      if (f === 'VP8X') d = [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+      else if (f === 'VP8 ') d = [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+      else if (f === 'VP8L') { const n = b.readUInt32LE(21); d = [(n & 0x3fff) + 1, ((n >>> 14) & 0x3fff) + 1]; }
+    } else if (b.readUInt32BE(0) === 0x89504e47) d = [b.readUInt32BE(16), b.readUInt32BE(20)];
+    else if (b[0] === 0xff && b[1] === 0xd8) {
+      let i = 2;
+      while (i < b.length - 9) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m = b[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) { d = [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; break; }
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+    }
+  } catch { /* unreadable: keep the default box */ }
+  DIMS.set(file, d);
+  return d;
 }
-// the live home page's staff picks + featured products, with the prices it showed
-const PICKS = [
-  { name: 'Wedding Cake', brand: 'Hashtag Honey', size: '1 g', cat: 'Cartridge', price: '$40', img: 'p-weddingcake.webp', url: SHOP + '/product/hashtag-honey-wedding-cake-1-g-cartridge-1-grams' },
-  { name: 'Northern Lights', brand: 'Doobie Labs', size: '3.5 g', cat: 'Flower', price: '$52.21', img: 'p-northern.webp', url: SHOP + '/product/doobie-labs-northern-lights-3-5-g-flower-3-5-grams' },
-  { name: 'Sour Diesel 10pk Preroll', brand: 'KOA Cannabis Co', size: '3.5 g · 10 pack', cat: 'Preroll', price: '$55.75', img: 'p-sourdiesel.webp', url: SHOP + '/product/koa-cannabis-co-sour-diesel-10pk-preroll-3-5-g-10-pack-preroll-3-5-grams' },
-  { name: 'Vanilla Cola', brand: 'Ayrloom', size: '10 mg', cat: 'Beverage', price: '$5.31', img: 'p-vanillacola.jpg', url: SHOP + '/product/ayrloom-vanilla-cola-10-mg-beverage-10-milligrams' },
-  { name: 'Zen (With Reishi Mushroom and Borneolum Extracts)', brand: 'Love Oui D', size: '300 mg', cat: 'Tincture', price: '$62.83', img: 'p-zen.jpg', url: SHOP + '/product/love-oui-d-zen-with-reishi-mushroom-and-borneolum-extracts-300-mg-tincture-300-milligrams' },
-  { name: 'Nimbus Snacks | Live Resin', brand: 'Jaunty', size: '1 g', cat: 'Cartridge', price: '$60.18', img: 'p-nimbus.webp', url: SHOP + '/product/jaunty-nimbus-snacks-live-resin-cartridge-1-g-cartridge-1-grams' },
-  { name: 'Gas Lit', brand: 'Find', size: '28 g', cat: 'Flower', price: '$160', img: 'p-gaslit.jpg', url: SHOP + '/product/find-gas-lit-28-g-flower-28-grams' },
-  { name: 'Lemon Cane', brand: 'MFNY', size: '1 g', cat: 'Extract', price: '$55.75', img: 'p-lemoncane.avif', url: SHOP + '/product/mfny-lemon-cane-1-g-extract-1-grams' },
-  { name: 'Orchard Sunrise', brand: 'Ayrloom', size: '100 mg · 10 pack', cat: 'Edible', price: '$18.58 / $25.66', img: 'p-orchard.png', url: SHOP + '/product/ayrloom-orchard-sunrise-100-mg-10-pack-edible-100-milligrams' },
-];
-const IMG_BY_URL = Object.fromEntries(PICKS.map((p) => [p.url, p.img]));
-const PRICE_BY_URL = Object.fromEntries(PICKS.map((p) => [p.url, p.price]));
-// live shop media scraped from the rendered Leafly collections (tools/leafly-scrape.mjs + fetch-product-images.mjs)
-const MEDIA = fs.existsSync(ROOT + 'data/prod-media.json') ? JSON.parse(fs.readFileSync(ROOT + 'data/prod-media.json', 'utf8')) : {};
-const mediaFor = (g) => { for (const v of [g, ...g.variants]) { const m = MEDIA[v.url]; if (m && m.file) return m; } return null; };
-const LIVE = PRODUCTS.filter((p) => !Object.keys(MEDIA).length || !!MEDIA[p.url] || PICKS.some((k) => k.url === p.url));
-const priceFor = (g) => { for (const v of [g, ...g.variants]) { const m = MEDIA[v.url]; if (m && m.price) return m.price; } return ''; };
 
-// ---------- icons ----------
-const I = {
-  v: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 8h17l11 29L43 8h17L39 58H25z"/><path d="M26 58h12l-6-15z" opacity=".35"/></svg>',
-  arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>',
-  ext: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>',
-  phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" fill="currentColor"/></svg>',
-  pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/></svg>',
-  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  bag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  ig: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg>',
-  mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M9 17h12" stroke="currentColor" stroke-width="2.2"/></svg>',
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2"/></svg>',
-  search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="2"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2"/></svg>',
-  car: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l2-5h10l2 5M4 11h16v6H4zM6 17v2M18 17v2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="14" r="1" fill="currentColor"/><circle cx="16" cy="14" r="1" fill="currentColor"/></svg>',
-  id: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="11" r="2" fill="currentColor"/><path d="M6 16c.6-1.6 1.7-2.3 3-2.3s2.4.7 3 2.3M14 10h4M14 13h3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>',
+// ---------------------------------------------------------------- icons (the V is the brand device)
+const SPRITE = `<svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-v" viewBox="0 0 24 24"><path d="M1.5 3h6.6L12 13.4 15.9 3h6.6l-7.9 18H9.4z"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M5.5 8h13l-1 13h-11zM9 8a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+<symbol id="i-ig" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="11" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 16c.6-1.6 1.6-2.4 3-2.4s2.4.8 3 2.4M14 10h4.5M14 13.5h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</defs></svg>`;
+const ic = (n, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+
+// ---------------------------------------------------------------- small components
+const btn = (href, label, { v = 'primary', ext = false, icon, cls = '', attrs = '' } = {}) => {
+  const i = icon === undefined ? (ext ? 'arrow' : 'right') : icon;
+  return `<a class="btn btn--${v}${cls ? ' ' + cls : ''}" href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ''}${attrs}><span>${label}</span>${i ? ic(i) : ''}</a>`;
 };
-const vmark = (cls = '') => `<span class="vmark ${cls}">${I.v}</span>`;
+const kick = (t, sec) => `<p class="kicker">${ic('v', 'kicker__v')}${sec ? `<span class="kicker__sec">Sec ${pad(sec)}</span><span class="kicker__dot" aria-hidden="true">·</span>` : ''}<span>${t}</span></p>`;
+const shead = ({ sec, k, t, lede = '', center = false, id = '' }) => `<div class="shead${center ? ' shead--c' : ''} rv">${sec ? `<span class="shead__num" aria-hidden="true">${pad(sec)}</span>` : ''}<div class="shead__txt">${kick(k, sec)}<h2 class="shead__t"${id ? ` id="${id}"` : ''}>${t}</h2>${lede ? `<p class="shead__lede">${lede}</p>` : ''}</div></div>`;
+const crumbs = (trail) => `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="${L('')}">Home</a></li>${trail.map(([t, h], i) => (i === trail.length - 1 || !h) ? `<li><span aria-current="page">${esc(t)}</span></li>` : `<li><a href="${L(h)}">${esc(t)}</a></li>`).join('')}</ol></nav>`;
+const statusChip = (cls = '') => `<span class="status${cls ? ' ' + cls : ''}" data-status><i class="status__dot" aria-hidden="true"></i><span data-status-text>Open 7 days · 10 AM to 11 PM</span></span>`;
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const hoursTable = () => `<table class="hours"><caption class="sr">Store hours, every day</caption><tbody>${DAYS.map((d, i) => `<tr data-day="${i + 1}"><th scope="row">${d}</th><td>10:00 AM – 11:00 PM</td></tr>`).join('')}</tbody></table>`;
+const mapFrame = (title = 'Map: Victory Dispensary, 3655 E Tremont Ave, Bronx, NY') => `<iframe class="map" src="${F.embed}" title="${esc(title)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
 
-// ---------- page plumbing ----------
-let P = ''; // prefix to the site root for the page being rendered
-const L = (p) => P + p; // link to a site path ('' = home)
-const img = (f) => P + 'assets/img/' + f;
-const resolve = (html) => html.replace(/\{\{L:([^}]*)\}\}/g, (m, p) => L(p));
+const GRAD = {
+  court: 'An empty basketball court at night, the hoop lit by a single floodlight',
+  crew: 'Three friends take a selfie on a city street at night',
+  dribble: 'A player drives to the hoop on an outdoor court at dusk, the skyline behind',
+  floodlights: 'Stadium floodlights glowing over an empty field at night',
+  friends: 'Three friends laughing together on a city street at night',
+  nightout: 'Two friends smiling on a lit-up street at night',
+  sparklers: 'Friends gathered under string lights at night, sparklers in hand',
+  wetcourt: 'AI-generated image: an empty outdoor basketball court after rain, lit by park lamps',
+};
+function photo(n, { cls = '', sizes = '100vw', eager = false, alt } = {}) {
+  const [w, h] = dims(SRC + `assets/img/g-${n}-1920.webp`);
+  const a = alt === undefined ? GRAD[n] : alt;
+  return `<img${cls ? ` class="${cls}"` : ''} src="${I(`g-${n}-1200.webp`)}" srcset="${[720, 1200, 1920].map((x) => `${I(`g-${n}-${x}.webp`)} ${x}w`).join(', ')}" sizes="${sizes}" width="${w}" height="${h}" alt="${esc(a)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" data-ai="${n === 'wetcourt' ? 'generated' : 'graded'}">`;
+}
+function med(c) {
+  if (c.med) { const [w, h] = dims(SRC + 'assets/img/' + c.med); return `<img src="${I(c.med)}" width="${w}" height="${h}" alt="" loading="lazy" decoding="async">`; }
+  if (c.medProd) { const [w, h] = dims(SRC + 'assets/prod/' + c.medProd); return `<img class="is-prod" src="${A('prod/' + c.medProd)}" width="${w}" height="${h}" alt="" loading="lazy" decoding="async">`; }
+  return ic('v');
+}
+function pimg(p, { eager = false, cls = '' } = {}) {
+  const [w, h] = dims(SRC + 'assets/prod/' + p.img);
+  return `<img${cls ? ` class="${cls}"` : ''} src="${A('prod/' + p.img)}" width="${w}" height="${h}" alt="${esc(p.name)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
+}
+const typeLabel = (t) => (t === 'cbd' ? 'CBD' : t.charAt(0).toUpperCase() + t.slice(1));
+const tag = (t) => (t ? `<span class="tag tag--${t}">${typeLabel(t)}</span>` : '');
+const pct = (x) => `${Math.round(x * 10) / 10}%`;
+const catLabelOf = (p) => (p.topical ? 'Topicals' : catOf(p.cat).label);
+const brandHref = (p) => (p.brandSlug && p.brandSlug !== 'other' ? L(`brands/${p.brandSlug}/`) : '');
 
-const NAV = [
-  { label: 'Shop', href: 'shop/', mega: true },
-  { label: 'Deals', href: 'daily-deals/' },
-  { label: 'Events', href: 'events/' },
-  { label: 'Learn', href: 'education/', sub: [['Education hub', 'education/'], ['Strain guide', 'strain-guide/'], ['Product guide', 'product-guide/'], ['New York cannabis rules', 'ny-cannabis-rules/'], ['FAQ', 'faq/']] },
-  { label: 'League', href: 'loyalty/' },
-  { label: 'About', href: 'about-us/', sub: [['Our story', 'about-us/'], ['Brands we carry', 'brands/'], ['Pickup & delivery', 'pickup-delivery/'], ['Visit the store', 'visit/']] },
-];
-
-function header(cur) {
-  const items = NAV.map((n) => {
-    const on = cur.startsWith(n.href) ? ' aria-current="page"' : '';
-    if (n.mega) {
-      return `<li class="nav__item has-mega"><a class="nav__link" href="${L(n.href)}"${on}>${n.label}</a>
-      <div class="mega" role="group" aria-label="Shop categories"><div class="mega__in">
-        <div class="mega__grid">${CATS.map((c, i) => `<a class="mega__cat" href="${L('shop/' + c.slug + '/')}" style="--i:${i}"><span class="mega__num">${String(i + 1).padStart(2, '0')}</span><span>${c.label}</span>${I.arrow}</a>`).join('')}</div>
-        <a class="mega__feature" href="${L('shop/')}"><img src="${img('ph-crew.jpg')}" alt="" loading="lazy" width="1920" height="1086"><span class="mega__feature-t"><small>Full menu · ${LIVE.filter(p=>p.cat!=='merch').length}+ products</small><b>Menu to cart in under a minute</b></span></a>
-      </div></div></li>`;
-    }
-    if (n.sub) {
-      return `<li class="nav__item has-sub"><a class="nav__link" href="${L(n.href)}"${on}>${n.label}</a><ul class="sub">${n.sub.map(([t, h]) => `<li><a href="${L(h)}">${vmark('vmark--xs')}${t}</a></li>`).join('')}</ul></li>`;
-    }
-    return `<li class="nav__item"><a class="nav__link" href="${L(n.href)}"${on}>${n.label}</a></li>`;
-  }).join('');
-  const drawer = NAV.map((n) => {
-    const subs = n.mega ? CATS.map((c) => [c.label, 'shop/' + c.slug + '/']) : n.sub || [];
-    return subs.length
-      ? `<details class="dr__grp"><summary>${n.label}${I.plus}</summary><ul>${[[n.mega ? 'Full menu' : n.label + ' home', n.href], ...subs].map(([t, h]) => `<li><a href="${L(h)}">${t}</a></li>`).join('')}</ul></details>`
-      : `<a class="dr__link" href="${L(n.href)}">${n.label}</a>`;
-  }).join('');
-  return `<a class="skip" href="#main">Skip to content</a>
-<div class="ticker" role="note"><div class="ticker__in"><span class="ticker__status" data-status>Open daily 10 AM – 11 PM</span><span class="ticker__sep">${vmark('vmark--xs')}</span><span>Thanks for visiting our new website!</span><span class="ticker__sep">${vmark('vmark--xs')}</span><a href="${L('loyalty/')}">Join the Victory League: 1 pt per $1</a><span class="ticker__sep">${vmark('vmark--xs')}</span><span>21+ with valid ID</span></div></div>
-<header class="hdr" data-hdr>
-  <div class="hdr__in wrap">
-    <a class="brand" href="${L('')}" aria-label="Victory Dispensary home"><img class="brand__logo" src="${img('logo.png')}" alt="Victory Dispensary New York" width="306" height="318"><span class="brand__word">Victory<small>Dispensary · Bronx NY</small></span></a>
-    <nav class="nav" aria-label="Main"><ul class="nav__list">${items}</ul></nav>
-    <div class="hdr__acts">
-      <a class="hdr__call" href="tel:${F.phone}" aria-label="Call ${F.phoneDisplay}">${I.phone}</a>
-      <a class="btn btn--gold btn--sm hdr__cta" href="${L('shop/')}" data-magnet>${I.bag}<span>Order pickup</span></a>
-      <button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer" data-burger>${I.menu}</button>
-    </div>
-  </div>
-</header>
-<div class="drawer" id="drawer" hidden data-drawer>
-  <div class="drawer__in">
-    <div class="drawer__top"><span class="eyebrow">Menu</span><button class="burger" type="button" aria-label="Close menu" data-burger-close>${I.close}</button></div>
-    <nav aria-label="Mobile">${drawer}</nav>
-    <div class="drawer__foot"><a class="btn btn--gold btn--block" href="${L('shop/')}">${I.bag}Order pickup</a><a class="btn btn--ghost btn--block" href="tel:${F.phone}">${I.phone}Call ${F.phoneDisplay}</a><p class="drawer__addr">${F.address.street}, ${F.address.city}, ${F.address.region} ${F.address.postal}<br>Open daily 10 AM – 11 PM</p></div>
-  </div>
-</div>`;
+function card(p) {
+  const stat = p.thc ? `<span class="card__stat"><b>${pct(p.thc)}</b> THC</span>` : (p.kind ? `<span class="card__stat card__stat--kind">${esc(p.kind.toLowerCase())}</span>` : '');
+  return `<article class="card" data-card data-tilt data-type="${p.type || ''}" data-cat="${p.cat}" data-brand="${p.brandSlug}" data-price="${p.price || 0}" data-thc="${p.thc || 0}" data-name="${esc((p.name + ' ' + p.brand).toLowerCase())}" data-order="${p.order}">
+<div class="card__ph">${pimg(p)}<i class="card__glint" aria-hidden="true"></i></div>${tag(p.type)}
+<div class="card__body"><p class="card__brand">${esc(p.brand)}</p><h3 class="card__name"><a href="${L(`shop/product/${p.slug}/`)}">${esc(p.strain)}</a></h3>
+<p class="card__meta"><span>${esc(p.size)}</span>${stat}</p>
+<div class="card__foot"><span class="card__price">${p.priceText}</span><a class="card__add" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Add ${esc(p.name)} to cart on the live menu">${ic('bag')}<span>Add</span></a></div></div></article>`;
 }
 
-function footer() {
-  const col = (t, links) => `<div class="ftr__col"><h2 class="ftr__h">${t}</h2><ul>${links.map(([a, h, ext]) => `<li><a href="${ext ? h : L(h)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${a}</a></li>`).join('')}</ul></div>`;
-  return `<footer class="ftr">
-  <div class="ftr__finale">
-    <img class="ftr__bg" src="${img('ph-floodlights.jpg')}" alt="" loading="lazy" width="1920" height="1086" data-parallax="0.12">
-    <div class="wrap ftr__finale-in">
-      <p class="ftr__big" aria-hidden="true"><span>Every win</span><span>deserves a</span><span class="gold">celebration.</span></p>
-      <div class="ftr__visit glass">
-        <p class="eyebrow">${vmark('vmark--xs')} Home field</p>
-        <p class="ftr__addr">${F.address.street}<br>${F.address.city}, ${F.address.region} ${F.address.postal}</p>
-        <p class="ftr__hours"><span class="status" data-status>Open daily 10 AM – 11 PM</span></p>
-        <div class="cta-row"><a class="btn btn--gold" href="${L('shop/')}">${I.bag}Shop the menu</a><a class="btn btn--ghost" href="${DIRECTIONS}" target="_blank" rel="noopener">${I.pin}Directions</a></div>
-      </div>
-    </div>
-  </div>
-  <div class="wrap ftr__main">
-    <div class="ftr__brand">
-      <img src="${img('logo.png')}" alt="Victory Dispensary New York logo" width="306" height="318" loading="lazy">
-      <p>Premium cannabis for champions. A licensed adult-use dispensary in Throgs Neck, the Bronx.</p>
-      <ul class="ftr__social"><li><a href="${F.instagram}" target="_blank" rel="noopener" aria-label="Instagram">${I.ig}</a></li><li><a href="mailto:${F.email}" aria-label="Email">${I.mail}</a></li><li><a href="tel:${F.phone}" aria-label="Call">${I.phone}</a></li></ul>
-    </div>
-    ${col('Shop', [['Full menu', 'shop/'], ...CATS.slice(0, 6).map((c) => [c.label, 'shop/' + c.slug + '/']), ['Deals', 'daily-deals/']])}
-    ${col('Learn', [['Education hub', 'education/'], ['Strain guide', 'strain-guide/'], ['Product guide', 'product-guide/'], ['NY cannabis rules', 'ny-cannabis-rules/'], ['Understanding cannabinoids', 'understanding-cannabinoids/'], ['Terpene profiles', 'terpene-profile/'], ['CBD for stress', 'cbd-for-stress/'], ['FAQ', 'faq/']])}
-    ${col('Victory', [['About us', 'about-us/'], ['Victory League', 'loyalty/'], ['Events', 'events/'], ['Brands', 'brands/'], ['Pickup & delivery', 'pickup-delivery/'], ['Visit', 'visit/']])}
-    <div class="ftr__col"><h2 class="ftr__h">Contact</h2><ul><li><a href="tel:${F.phone}">${F.phoneDisplay}</a></li><li><a href="mailto:${F.email}">${F.email}</a></li><li>${F.address.street}<br>Bronx, NY 10465</li><li>Mon – Sun · 10 AM – 11 PM</li></ul></div>
-  </div>
-  <div class="wrap ftr__legal">
-    <p><strong>For use only by adults 21+.</strong> Keep out of reach of children and pets. Contains cannabis, consume responsibly.</p>
-    <p>WARNING: Cannabis may impair concentration and coordination. Do not drive or operate machinery while under the influence. Use during pregnancy or while breastfeeding may cause harm. In case of accidental ingestion or overconsumption, contact the National Poison Control Center hotline 1-800-222-1222 or call 9-1-1.</p>
-    <div class="ftr__base"><span>© <span data-year>2026</span> Victory Dispensary LLC · License no. ${F.license}</span><span><a href="${L('privacy-policy/')}">Privacy policy</a> · <a href="${L('terms-of-service/')}">Terms of service</a></span></div>
-  </div>
-</footer>`;
+function filters(items, { key = 'type', label = 'products' } = {}) {
+  const chips = key === 'none' ? [] : key === 'type'
+    ? TYPES.map((t) => [t.slug, t.label, items.filter((p) => p.type === t.slug).length]).filter((x) => x[2])
+    : CATS.filter((c) => !c.topical).map((c) => [c.slug, c.short || c.label, items.filter((p) => p.cat === c.slug).length]).filter((x) => x[2]);
+  const brands = [...new Map(items.map((p) => [p.brandSlug, p.brand])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const hasThc = items.some((p) => p.thc);
+  return `<div class="fbar" data-fbar data-f-key="${key}">
+${chips.length > 1 ? `<div class="fbar__chips" role="group" aria-label="${key === 'type' ? 'Strain type' : 'Category'}"><button type="button" class="chip is-on" data-f-chip="" aria-pressed="true">All <small>${items.length}</small></button>${chips.map(([v, l, n]) => `<button type="button" class="chip chip--${v}" data-f-chip="${v}" aria-pressed="false">${l} <small>${n}</small></button>`).join('')}</div>` : ''}
+<div class="fbar__row"><label class="field field--q">${ic('search')}<span class="sr">Search ${label}</span><input type="search" data-f-q placeholder="Search ${label}" autocomplete="off"></label>
+${brands.length > 1 ? `<label class="field"><span class="sr">Brand</span><select data-f-brand><option value="">All brands</option>${brands.map(([s, n]) => `<option value="${s}">${esc(n)}</option>`).join('')}</select>${ic('chev')}</label>` : ''}
+<label class="field"><span class="sr">Sort</span><select data-f-sort><option value="order">Sort: featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option>${hasThc ? '<option value="thc-desc">THC: high to low</option>' : ''}<option value="name">Name: A to Z</option></select>${ic('chev')}</label>
+<p class="fbar__count" data-f-count aria-live="polite"><b>${items.length}</b> products</p></div></div>
+<div class="grid" data-f-grid>${items.map(card).join('')}</div>
+<div class="empty" data-f-empty hidden><p>No products match these filters.</p><button type="button" class="btn btn--ghost" data-f-reset><span>Clear filters</span></button></div>`;
+}
+
+const asOfNote = () => `<p class="asof">${ic('clock')}<span>Products, prices and potency as listed on Victory’s live menu on ${F.asOf}. Stock moves fast: the <a href="${F.shop}" target="_blank" rel="noopener">live menu</a> is always current.</span></p>`;
+
+// ---------------------------------------------------------------- chrome
+const NAV_LEARN = [
+  ['education/', 'Education hub', 'Guides and blogs from Victory'],
+  ['strain-guide/', 'Strain guide', 'Every strain on the menu, by type'],
+  ['product-guide/', 'Product guide', 'Formats, sizes and price ranges'],
+  ['ny-cannabis-rules/', 'NY cannabis rules', 'Age, limits and where to consume'],
+  ['first-visit/', 'Your first visit', 'What to bring and what to expect'],
+  ['faq/', 'FAQ', 'Answers from across the site'],
+];
+const ARTICLES = [
+  ['cbd-for-stress/', 'cbd-for-stress.html', 'nightout'],
+  ['terpene-profile/', 'terpene-profile.html', 'sparklers'],
+  ['understanding-cannabinoids/', 'understanding-cannabinoids.html', 'court'],
+];
+const TICKER = ['Open 7 days · 10 AM to 11 PM', 'This is what winning feels like.', 'Licensed adult-use dispensary · OCM-CAURD-25-000324', '3655 E Tremont Ave · Bronx, NY 10465', 'Premium cannabis for champions', '21+ · bring a valid ID', `${PRODUCTS.length} products on the menu`];
+
+function header() {
+  const typeLinks = TYPES.map((t) => `<a class="mega__type mega__type--${t.slug}" href="${L(`shop/${t.slug}/`)}">${typeLabel(t.slug)}</a>`).join('');
+  return `<a class="skip" href="#main">Skip to content</a>
+<div class="ribbon" role="region" aria-label="Store notes"><div class="ribbon__track">${[0, 1].map((k) => `<p class="ribbon__set"${k ? ' aria-hidden="true"' : ''}>${TICKER.map((t) => `<span>${t}</span>${ic('v')}`).join('')}</p>`).join('')}</div></div>
+<header class="hdr" data-hdr>
+<div class="hdr__in">
+<a class="hdr__logo" href="${L('')}"><img src="${I('logo.png')}" width="306" height="318" alt="Victory Dispensary home"></a>
+<nav class="nav" aria-label="Main"><ul class="nav__list">
+<li class="nav__item"><button type="button" class="nav__btn" aria-expanded="false" aria-controls="mega-shop" data-mega>Shop${ic('chev')}</button>
+<div class="mega" id="mega-shop" hidden><div class="mega__in">
+<div class="mega__cats">${CATS.map((c) => `<a class="mega__cat" href="${L(`shop/${c.slug}/`)}"><span class="mega__med">${med(c)}</span><span><b>${c.label}</b><small>${c.count} items</small></span></a>`).join('')}</div>
+<div class="mega__side"><p class="mega__h">Shop by type</p><div class="mega__types">${typeLinks}</div>
+<p class="mega__h">More ways to shop</p><a class="mega__link" href="${L('shop/')}">Shop all ${PRODUCTS.length} products${ic('right')}</a><a class="mega__link" href="${L('brands/')}">Brands A to Z${ic('right')}</a><a class="mega__link" href="${L('daily-deals/')}">Our deals${ic('right')}</a>
+${btn(F.shop, 'Open the live menu', { ext: true, cls: 'btn--sm' })}</div></div></div></li>
+<li class="nav__item"><a class="nav__a" href="${L('daily-deals/')}">Deals</a></li>
+<li class="nav__item"><a class="nav__a" href="${L('rewards/')}">Rewards</a></li>
+<li class="nav__item"><a class="nav__a" href="${L('events/')}">Events</a></li>
+<li class="nav__item"><button type="button" class="nav__btn" aria-expanded="false" aria-controls="mega-learn" data-mega>Learn${ic('chev')}</button>
+<div class="mega mega--learn" id="mega-learn" hidden><div class="mega__in">
+<div class="mega__guides">${NAV_LEARN.map(([h, t, s]) => `<a class="mega__guide" href="${L(h)}"><b>${t}</b><small>${s}</small></a>`).join('')}</div>
+<div class="mega__side"><p class="mega__h">From the blog</p>${ARTICLES.map(([h, f]) => `<a class="mega__link" href="${L(h)}">${esc(body(f).h1.split(':')[0])}${ic('right')}</a>`).join('')}</div></div></div></li>
+<li class="nav__item"><a class="nav__a" href="${L('visit/')}">Visit</a></li>
+<li class="nav__item"><a class="nav__a" href="${L('about-us/')}">About</a></li>
+</ul></nav>
+<div class="hdr__end">${statusChip('hdr__status')}${btn(F.shop, 'Order pickup', { ext: true, cls: 'btn--sm hdr__cta' })}
+<button type="button" class="burger" aria-expanded="false" aria-controls="drawer" data-drawer-open><span class="sr">Open menu</span><i></i><i></i><i></i></button></div>
+</div></header>
+<div class="drawer" id="drawer" hidden data-drawer role="dialog" aria-modal="true" aria-label="Menu"><div class="drawer__panel">
+<div class="drawer__top"><a href="${L('')}" class="drawer__logo"><img src="${I('logo.png')}" width="306" height="318" alt="Victory Dispensary home"></a><button type="button" class="drawer__x" data-drawer-close>${ic('x')}<span class="sr">Close menu</span></button></div>
+<nav aria-label="Mobile">
+<details class="drawer__grp" open><summary>Shop${ic('chev')}</summary><div class="drawer__cats">${CATS.map((c) => `<a href="${L(`shop/${c.slug}/`)}"><span class="mega__med">${med(c)}</span>${c.short || c.label}</a>`).join('')}</div><div class="drawer__types">${typeLinks}</div><a class="drawer__more" href="${L('shop/')}">Shop all ${PRODUCTS.length} products</a><a class="drawer__more" href="${L('brands/')}">Brands A to Z</a></details>
+<a class="drawer__a" href="${L('daily-deals/')}">Deals</a><a class="drawer__a" href="${L('rewards/')}">Rewards</a><a class="drawer__a" href="${L('events/')}">Events</a>
+<details class="drawer__grp"><summary>Learn${ic('chev')}</summary>${NAV_LEARN.map(([h, t]) => `<a class="drawer__more" href="${L(h)}">${t}</a>`).join('')}</details>
+<a class="drawer__a" href="${L('visit/')}">Visit</a><a class="drawer__a" href="${L('about-us/')}">About</a><a class="drawer__a" href="${L('contact/')}">Contact</a>
+</nav>
+<div class="drawer__ctas">${btn(F.shop, 'Order pickup', { ext: true })}${btn('tel:' + F.phone, 'Call ' + F.phoneDisplay, { v: 'ghost', icon: 'phone' })}${btn(F.dir, 'Directions', { v: 'ghost', ext: true, icon: 'pin' })}</div>
+<p class="drawer__meta">${statusChip()}<span>${F.addr}</span></p>
+</div></div>`;
+}
+
+function gate() {
+  return `<div class="gate" data-gate hidden role="dialog" aria-modal="true" aria-labelledby="gate-q" aria-describedby="gate-sub">
+<div class="gate__lights" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="gate__box">
+<div class="gate__logo"><svg class="gate__ring" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="gate-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FCB4A"/><stop offset=".55" stop-color="#9DC236"/><stop offset="1" stop-color="#FDD420"/></linearGradient></defs><circle cx="60" cy="60" r="56"/></svg><img src="${I('logo.png')}" width="306" height="318" alt="Victory Dispensary"></div>
+<p class="kicker kicker--c">${ic('v', 'kicker__v')}<span>Victory Dispensary</span><span class="kicker__dot" aria-hidden="true">·</span><span>Bronx, NY</span></p>
+<h2 class="gate__q" id="gate-q">Are you 21 or older?</h2>
+<p class="gate__sub" id="gate-sub">Victory serves adults 21+ with a valid government-issued ID.</p>
+<div class="gate__btns"><button type="button" class="btn btn--primary" data-gate-yes><span>Yes, I’m 21+</span></button><button type="button" class="btn btn--ghost" data-gate-no><span>Not yet</span></button></div>
+<p class="gate__msg" data-gate-msg hidden>Come back on your 21st. This site and store are for adults 21 and older.</p>
+</div></div>`;
 }
 
 function pickbar() {
-  return `<aside class="pickbar" data-pickbar aria-label="Pickup store">
-  <div class="pickbar__in glass">
-    <a class="pickbar__store" href="${L('visit/')}"><img class="pickbar__logo" src="${img('logo.png')}" alt="" width="44" height="44"><span><small>Pickup at</small><b>Victory · Throgs Neck</b></span></a>
-    <span class="pickbar__status"><span class="status" data-status>Open daily 10 AM – 11 PM</span></span>
-    <div class="pickbar__acts">
-      <a class="btn btn--gold btn--sm" href="${L('shop/')}">${I.bag}<span>Shop now</span></a>
-      <a class="pickbar__ic" href="tel:${F.phone}" aria-label="Call the store">${I.phone}<span>Call</span></a>
-      <a class="pickbar__ic" href="${DIRECTIONS}" target="_blank" rel="noopener" aria-label="Directions">${I.pin}<span>Directions</span></a>
-    </div>
-    <button class="pickbar__x" type="button" data-pickbar-close aria-label="Hide the pickup bar">${I.close}</button>
-  </div>
-</aside>`;
+  return `<aside class="pickbar" data-pickbar aria-label="Your pickup store" hidden><div class="pickbar__in glass">
+<a class="pickbar__store" href="${L('visit/')}"><span class="pickbar__mark">${ic('v')}</span><span class="pickbar__txt"><small>Pickup at</small><b>Victory<span class="pickbar__loc"> · E Tremont Ave</span></b></span></a>
+${statusChip('pickbar__status')}
+<div class="pickbar__acts">${btn(F.shop, 'Shop now', { ext: true, cls: 'btn--sm' })}
+<a class="pickbar__ic" href="tel:${F.phone}" aria-label="Call Victory, ${F.phoneDisplay}">${ic('phone')}<span>Call</span></a>
+<a class="pickbar__ic" href="${F.dir}" target="_blank" rel="noopener" aria-label="Directions to Victory">${ic('pin')}<span>Directions</span></a></div>
+<button type="button" class="pickbar__x" data-pickbar-close aria-label="Hide the pickup bar">${ic('x')}</button>
+</div></aside>`;
 }
 
-function agegate() {
-  return `<div class="gate" data-gate hidden>
-  <div class="gate__beams" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div class="gate__card" role="dialog" aria-modal="true" aria-labelledby="gate-t">
-    <div class="gate__mark"><img src="${img('logo.png')}" alt="Victory Dispensary New York" width="306" height="318"></div>
-    <p class="gate__kick">Victory Dispensary · Bronx NY</p>
-    <h2 id="gate-t" class="gate__t"><span>This is what</span><span>winning feels like.</span></h2>
-    <p class="gate__q">Please confirm you are at least 21 years of age. Your age will be verified at checkout. By proceeding, you agree to our <a href="${L('terms-of-service/')}">Terms</a>.</p>
-    <div class="cta-row cta-row--stack-m"><button class="btn btn--gold" type="button" data-gate-yes>I'm 21 or older</button><a class="btn btn--ghost" href="https://www.google.com/" data-gate-no>Exit the site</a></div>
-  </div>
-</div>`;
+function footer() {
+  const col = (t, links) => `<nav class="ftr__col" aria-label="${t}"><h2 class="ftr__h">${t}</h2><ul>${links.map(([h, l, ext]) => `<li><a href="${ext ? h : L(h)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${l}</a></li>`).join('')}</ul></nav>`;
+  return `<footer class="ftr">
+<div class="ftr__glow" aria-hidden="true"></div>
+<div class="wrap ftr__top">
+<div class="ftr__brand"><a href="${L('')}" class="ftr__logo"><img src="${I('logo.png')}" width="306" height="318" alt="Victory Dispensary home" loading="lazy"></a>
+<p class="ftr__tag">This is what winning feels like.</p>
+<address class="ftr__addr"><a href="${F.maps}" target="_blank" rel="noopener">${ic('pin')}<span>${F.street}<br>${F.city}, ${F.region} ${F.zip}</span></a><a href="tel:${F.phone}">${ic('phone')}<span>${F.phoneDisplay}</span></a><a href="mailto:${F.email}">${ic('mail')}<span>${F.email}</span></a><a href="${F.ig}" target="_blank" rel="noopener">${ic('ig')}<span>${F.igHandle}</span></a></address>
+<p class="ftr__hours">${ic('clock')}<span>${F.hoursCaptured}</span></p>${statusChip()}</div>
+${col('Shop', [...CATS.map((c) => [`shop/${c.slug}/`, c.label]), ['brands/', 'Brands A to Z'], [F.shop, 'Live menu', true]])}
+${col('Learn', [...NAV_LEARN.map(([h, t]) => [h, t]), ...ARTICLES.map(([h, f]) => [h, esc(body(f).h1.split(':')[0])])])}
+${col('Victory', [['about-us/', 'About us'], ['daily-deals/', 'Our deals'], ['rewards/', 'Rewards'], ['events/', 'Events'], ['visit/', 'Visit the store'], ['pickup-delivery/', 'Pickup and delivery'], ['community/', 'Community'], ['partner-with-us/', 'Partner with us'], ['contact/', 'Contact'], ['areas/', 'Areas we serve']])}
+</div>
+<div class="wrap ftr__areas"><h2 class="ftr__h">Areas we serve</h2><p>${AREAS.map((a) => `<a href="${L(`areas/${a.slug}/`)}">${a.name}</a>`).join('')}<a href="${L('areas/')}">All areas</a></p></div>
+<div class="wrap ftr__legal">
+<p class="ftr__lic">${F.legal} · Conditional Adult-Use Retail Dispensary (${F.program}) · NYS license ${F.license}</p>
+<p class="ftr__warn">${esc(WARNING)}</p>
+<p class="ftr__note">Design preview prepared for Victory Dispensary; not the live site. Products, prices and potency come from the live menu as listed on ${F.asOf}; order on <a href="${F.shop}" target="_blank" rel="noopener">shop.victorydispensaryny.com</a>. Atmosphere photos are stock images color-graded with AI; the empty rain-soaked court is AI-generated.</p>
+<p class="ftr__links"><span>© 2026 Victory Dispensary</span><a href="${L('privacy-policy/')}">Privacy policy</a><a href="${L('terms-of-service/')}">Terms of service</a><a href="${L('sitemap/')}">Site map</a></p>
+</div></footer>`;
 }
 
-const STORE_LD = {
-  '@context': 'https://schema.org', '@type': 'Store', '@id': SITE + '/#store', name: F.name, url: SITE + '/', telephone: F.phone, email: F.email,
-  image: SITE + '/wp-content/uploads/2026/07/Victory-Logo.png',
-  address: { '@type': 'PostalAddress', streetAddress: F.address.street, addressLocality: F.address.city, addressRegion: F.address.region, postalCode: F.address.postal, addressCountry: 'US' },
-  openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: '10:00', closes: '23:00' }],
-  sameAs: [F.instagram], hasMap: F.maps,
-};
-
-function page({ path: p, title, description, bodyClass = '', main, ld = [] }) {
-  const depth = p ? p.split('/').filter(Boolean).length : 0;
-  P = '../'.repeat(depth);
-  const html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(title)}</title>
-<meta name="description" content="${esc(description)}">
-<meta name="robots" content="noindex, nofollow">
-<link rel="canonical" href="${SITE}/${p}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${SITE}/${p}"><meta property="og:image" content="${SITE}/wp-content/uploads/2026/07/Victory-Logo.png">
-<meta name="theme-color" content="#000000">
-<link rel="icon" href="${img('logo.png')}" type="image/png"><link rel="apple-touch-icon" href="${img('logo.png')}">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Graduate&family=Manrope:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="${P}assets/site.css">
-${[STORE_LD, ...ld].map((o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n')}
-</head>
-<body class="${bodyClass}">
-<div class="grain" aria-hidden="true"></div>
-<div class="spot" aria-hidden="true" data-spot></div>
-${header(p)}
-<main id="main">
-${resolve(main())}
-</main>
-${footer()}
-${pickbar()}
-${agegate()}
-<script src="${P}assets/site.js" defer></script>
-</body>
-</html>`;
-  const out = DIST + p + 'index.html';
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, html);
-  PAGES.push(p);
+function layout({ route, title, desc, main, cls = '', canonical = '', jsonld = '' }) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="robots" content="noindex, nofollow">
+${canonical ? `<link rel="canonical" href="${canonical}">` : ''}<meta name="theme-color" content="#050E08">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Victory Dispensary"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<link rel="icon" type="image/png" href="${I('logo.png')}"><link rel="preload" href="${A('fonts/roboto-flex.woff2')}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${A('css/site.css')}">
+<script src="${A('js/site.js')}" defer></script>${jsonld ? `\n<script type="application/ld+json">${jsonld}</script>` : ''}
+</head><body class="${cls}${/^\s*<section class="p?hero/.test(main) ? ' has-hero' : ''}">${SPRITE}
+${gate()}${header()}
+<main id="main" tabindex="-1">${main}</main>
+${footer()}${pickbar()}
+</body></html>`;
 }
-const PAGES = [];
 
-// ---------- shared blocks ----------
-function hero({ eyebrow, h1, display, lede, photo, ctas = [], align = '', extra = '' }) {
-  return `<section class="phero ${align}" data-hero>
-  <div class="phero__media"><img src="${img(photo)}" alt="" width="1920" height="1086" fetchpriority="high" data-parallax="0.18"></div>
-  <div class="phero__beam" aria-hidden="true"></div>
-  <div class="wrap phero__in">
-    <p class="eyebrow" data-reveal>${vmark('vmark--xs')} ${eyebrow}</p>
-    ${display ? `<p class="phero__display" aria-hidden="true" data-split>${display}</p><h1 class="phero__h1" data-reveal>${h1}</h1>` : `<h1 class="phero__display" data-split>${h1}</h1>`}
-    ${lede ? `<p class="phero__lede" data-reveal>${lede}</p>` : ''}
-    ${ctas.length ? `<div class="cta-row ${ctas.length > 2 ? 'cta-row--stack-m' : ''}" data-reveal>${ctas.join('')}</div>` : ''}
-    ${extra}
-  </div>
-  <div class="steps-divider" aria-hidden="true"></div>
-</section>`;
+function write(route, page) {
+  const dir = DIST + route;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(dir + 'index.html', page);
+  ROUTES.push(route);
 }
-const btn = (label, href, kind = 'gold', icon = I.arrow, ext = false) => `<a class="btn btn--${kind}" href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''} data-magnet>${kind === 'gold' && icon === I.arrow ? label + icon : icon + label}</a>`;
 
-function article(src, { cut, aside = '' } = {}) {
-  let secs = src.sections;
-  if (cut) {
-    const i = secs.findIndex((s) => s.html.includes(cut));
-    if (i >= 0) { secs = secs.slice(0, i + 1); secs[i] = { ...secs[i], html: secs[i].html.slice(0, secs[i].html.indexOf(cut)).replace(/<[^>]*$/, '') }; }
+const STORE_LD = () => JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'Store', name: F.name, url: F.site, telephone: F.phone, email: F.email,
+  address: { '@type': 'PostalAddress', streetAddress: F.street, addressLocality: F.city, addressRegion: F.region, postalCode: F.zip, addressCountry: 'US' },
+  openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: DAYS, opens: '10:00', closes: '23:00' }],
+  sameAs: [F.ig],
+});
+
+// ---------------------------------------------------------------- page parts
+function phero({ k, h1, line = '', sub = '', img = 'floodlights', ctas = '', trail = [], small = false }) {
+  const h = h1.includes(' | ') ? h1.split(' | ').map((s, i) => `<span class="h1__${i ? 'b' : 'a'}">${esc(s)}</span>`).join('<span class="h1__pipe"> | </span>') : esc(h1);
+  return `<section class="phero lit${small ? ' phero--sm' : ''}">
+<div class="phero__bg" data-depth="0.18">${photo(img, { alt: '', eager: true })}</div><div class="phero__shade" aria-hidden="true"></div>
+<svg class="phero__v" data-depth="-0.1" aria-hidden="true"><use href="#i-v"/></svg>
+<div class="wrap phero__in">${trail.length ? crumbs(trail) : ''}${kick(k)}<h1 class="phero__h1">${h}</h1>${line ? `<p class="phero__line">${line}</p>` : ''}${sub ? `<p class="phero__sub">${sub}</p>` : ''}${ctas ? `<div class="ctas">${ctas}</div>` : ''}</div></section>`;
+}
+function shopHead({ k, h1, lede, trail, art = '' }) {
+  return `<section class="shophead lit"><div class="wrap shophead__in">${crumbs(trail)}<div class="shophead__row"><div>${kick(k)}<h1 class="shophead__h1">${esc(h1)}</h1>${lede ? `<p class="shophead__lede">${lede}</p>` : ''}</div>${art ? `<div class="shophead__art" aria-hidden="true">${art}</div>` : ''}</div></div></section>`;
+}
+function editorial(b, { toc = true } = {}) {
+  const ids = new Set();
+  const secs = b.sections.map((s) => { let id = slugify(s.h2).slice(0, 64) || 'section'; while (ids.has(id)) id += '-2'; ids.add(id); return { ...s, id }; });
+  const withToc = toc && secs.length > 2;
+  return `<div class="wrap ed${withToc ? '' : ' ed--solo'}">
+${withToc ? `<aside class="ed__toc"><details class="toc" open data-toc><summary>On this page <small>${secs.length} sections</small>${ic('chev')}</summary><ol>${secs.map((s) => `<li><a href="#${s.id}">${esc(s.h2)}</a></li>`).join('')}</ol></details></aside>` : ''}
+<div class="ed__body prose">${b.intro ? `<div class="ed__intro">${fill(b.intro)}</div>` : ''}${secs.map((s) => `<section class="ed__sec" id="${s.id}"><h2>${esc(s.h2)}</h2>${fill(s.html)}</section>`).join('')}</div></div>`;
+}
+const learnCard = (h, t, s, img, cls = '') => `<a class="lcard${cls ? ' ' + cls : ''} rv" href="${L(h)}"><span class="lcard__ph">${photo(img, { alt: '', sizes: '(max-width: 700px) 100vw, 33vw' })}</span><span class="lcard__txt"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span>${ic('arrow', 'lcard__go')}</a>`;
+
+function rewardsBand(sec) {
+  const tile = (t) => { const m = t.big.match(/^(\d+)(.*)$/); return `<li class="tile rv"><b class="tile__big">${m ? `<span data-count="${m[1]}">${m[1]}</span>${m[2]}` : t.big}</b><span class="tile__unit">${t.unit}</span><span class="tile__text">${t.text}</span></li>`; };
+  return `<section class="band band--green" aria-labelledby="rw-t"><div class="band__steps" aria-hidden="true"></div>
+<div class="wrap band__in"><div class="band__copy rv">${kick('Rewards', sec)}<h2 class="band__t" id="rw-t">Join our rewards program.</h2><p class="band__lede">Earn points on every purchase, unlock perks.</p>
+<p class="band__small">Already shopping with us? Sign in to check your balance, view history, and redeem rewards.</p>
+<div class="ctas">${btn(F.shopAccount, 'Sign in / create account', { v: 'ink', ext: true })}${btn(L('rewards/'), 'How rewards work', { v: 'ink-ghost' })}</div></div>
+<ul class="tiles">${REWARDS.tiles.map(tile).join('')}</ul></div></section>`;
+}
+function dealsBand(sec) {
+  return `<section class="band band--gold" aria-labelledby="dl-t"><div class="band__steps" aria-hidden="true"></div>
+<div class="wrap band__in"><div class="band__copy rv">${kick('Deal day', sec)}<h2 class="band__t" id="dl-t">Every Day Is Deal Day.</h2><p class="band__lede">Discover limited-time savings across every category.</p>
+<div class="ctas">${btn(L('daily-deals/'), 'See our deals', { v: 'ink' })}${btn(F.shopDeals, 'Deals on the live menu', { v: 'ink-ghost', ext: true })}</div></div>
+<div class="band__art rv"><div class="band__photo">${photo('sparklers', { alt: '', sizes: '(max-width: 900px) 100vw, 42vw' })}</div>
+<svg class="seal" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="seal-p" d="M100 100m-74 0a74 74 0 1 1 148 0a74 74 0 1 1-148 0"/></defs><circle cx="100" cy="100" r="96"/><text><textPath href="#seal-p">EVERY DAY IS DEAL DAY · EVERY DAY IS DEAL DAY ·</textPath></text><use href="#i-v" x="70" y="70" width="60" height="60"/></svg></div></div></section>`;
+}
+function storeBlock(sec, { title = '3655 E Tremont Ave', k = 'Home field' } = {}) {
+  return `<section class="sec store"><div class="wrap store__grid">
+<div class="store__card glass rv">${kick(k, sec)}<h2 class="store__t">${title}</h2><p class="store__addr">${F.hood}, ${F.city}, ${F.region} ${F.zip}</p>
+<div class="store__live">${statusChip('status--lg')}</div>${hoursTable()}
+<div class="ctas ctas--stack">${btn(F.dir, 'Get directions', { ext: true, icon: 'pin' })}${btn('tel:' + F.phone, 'Call ' + F.phoneDisplay, { v: 'ghost', icon: 'phone' })}</div></div>
+<div class="store__map rv">${mapFrame()}</div></div></section>`;
+}
+function catStrip(current = '') {
+  return `<ul class="catstrip">${CATS.map((c) => `<li><a href="${L(`shop/${c.slug}/`)}"${c.slug === current ? ' aria-current="page"' : ''}><span class="catstrip__med">${med(c)}</span><span>${c.short || c.label}</span><small>${c.count}</small></a></li>`).join('')}</ul>`;
+}
+
+// ---------------------------------------------------------------- pages
+// The live pages end in widgets (category list, product cards with old prices, rewards box, contact box) that the
+// crawl caught as text. They are cut from the prose and rebuilt as real modules; the home page's "why choose victory"
+// block is carried word for word into its own section.
+function cutLast(b, re) {
+  const last = b.sections[b.sections.length - 1];
+  const at = last.html.search(re);
+  if (at < 0) return { b, tail: '' };
+  return { b: { ...b, sections: [...b.sections.slice(0, -1), { ...last, html: last.html.slice(0, at) }] }, tail: last.html.slice(at) };
+}
+function homeSource() {
+  const { b, tail } = cutLast(body('index.html'), /<(h[2-4]|p)>\s*Shop By Category/);
+  const blocks = [...tail.matchAll(/<(h[2-4]|p|li)>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, '').trim()).filter(Boolean);
+  const a = blocks.findIndex((x) => /^why choose victory$/i.test(x)), z = blocks.findIndex((x) => /^Events Happening/i.test(x));
+  const why = a > -1 ? blocks.slice(a + 1, z > a ? z : undefined) : [];
+  if (why.length < 9) throw new Error('home "why choose victory" block not found in the capture');
+  return { ...b, why: { line: why[0], items: [0, 1, 2, 3].map((i) => [why[1 + i * 2], why[2 + i * 2]]) } };
+}
+
+function home() {
+  R = '';
+  const src = homeSource(); const m = meta('index.html');
+  const tabs = ['flower', 'pre-rolls', 'vapes', 'edibles', 'concentrates', 'beverages'].map(catOf);
+  const tcount = (t) => PRODUCTS.filter((p) => p.type === t).length;
+  const marq = CATS.map((c) => `<a href="${L(`shop/${c.slug}/`)}">${c.label}</a>${ic('v')}`).join('');
+  const main = `
+<section class="hero lit" data-hero>
+<div class="hero__media" data-depth="0.1"><video class="hero__video" muted playsinline loop preload="none" poster="${I('hero-poster.jpg')}" data-hero-video data-src-lg="${A('video/hero.mp4')}" data-src-sm="${A('video/hero-m.mp4')}" aria-hidden="true"></video></div>
+<div class="hero__shade" aria-hidden="true"></div><div class="hero__beams" aria-hidden="true"><i></i><i></i><i></i></div><div class="hero__spot" aria-hidden="true"></div>
+<svg class="hero__v" data-depth="-0.06" aria-hidden="true"><use href="#i-v"/></svg>
+<div class="wrap hero__in">
+<h1 class="hero__h1"><span class="hero__kick">${ic('v', 'kicker__v')}${esc(src.h1)}</span><span class="hero__display">This is what <em>winning</em> feels&nbsp;like.</span></h1>
+<p class="hero__line">Premium cannabis for champions. Open 7 days, 10 AM to 11 PM on East Tremont Avenue.</p>
+<div class="ctas">${btn(L('shop/'), 'Shop the menu')}${btn(F.shop, 'Order pickup', { v: 'ghost', ext: true })}</div></div>
+<div class="wrap board-wrap"><dl class="board">
+<div class="board__cell board__cell--live"><dt>Status</dt><dd data-status-board>Open daily</dd></div>
+<div class="board__cell"><dt>Hours</dt><dd>10 AM to 11 PM</dd></div>
+<div class="board__cell"><dt>Open</dt><dd>7 days</dd></div>
+<div class="board__cell"><dt>On the menu</dt><dd><span data-count="${PRODUCTS.length}">${PRODUCTS.length}</span> items</dd></div>
+<div class="board__cell"><dt>Age</dt><dd>21+</dd></div></dl></div>
+<button type="button" class="hero__pause" data-video-toggle aria-pressed="false" hidden>${ic('pause', 'is-pause')}${ic('play', 'is-play')}<span class="sr">Pause background video</span></button>
+</section>
+<div class="marq" aria-label="Shop by category"><div class="marq__track">${[0, 1].map((k) => `<p class="marq__set"${k ? ' aria-hidden="true"' : ''}>${k ? marq.replace(/<a /g, '<a tabindex="-1" ') : marq}</p>`).join('')}</div></div>
+
+<section class="sec" id="lineup"><div class="wrap">
+${shead({ sec: 1, k: 'The lineup', t: 'Pick your category.', lede: `${PRODUCTS.length} products from Victory’s live menu, sorted the way you shop. Every tile opens a full menu with filters.` })}
+<ol class="podium">${CATS.map((c, i) => `<li class="podium__item rv" style="--i:${i}"><a class="podium__a" href="${L(`shop/${c.slug}/`)}" data-tilt><span class="podium__med">${med(c)}</span><span class="podium__label">${c.label}</span><span class="podium__count"><b>${c.count}</b> items</span></a></li>`).join('')}</ol>
+</div></section>
+
+<section class="sec sec--menu"><div class="wrap">
+${shead({ sec: 2, k: 'The menu', t: 'Straight from the menu.', lede: 'Real products and prices from Victory’s live menu. Open a card for the details, or add it to your cart on the live menu for pickup.' })}
+<div class="tabs" data-tabs><div class="tabs__list" role="tablist" aria-label="Menu categories">${tabs.map((c, i) => `<button type="button" role="tab" class="tabs__tab" id="tab-${c.slug}" aria-controls="panel-${c.slug}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}>${c.short || c.label}<small>${c.count}</small></button>`).join('')}</div>
+${tabs.map((c, i) => `<div class="tabs__panel${i === 0 ? ' is-on' : ''}" role="tabpanel" id="panel-${c.slug}" aria-labelledby="tab-${c.slug}" tabindex="0"><div class="grid grid--4">${productsIn(c).slice(0, 8).map(card).join('')}</div><div class="tabs__more">${btn(L(`shop/${c.slug}/`), `See all ${c.count} ${c.label.toLowerCase()}`, { v: 'ghost' })}</div></div>`).join('')}
+</div>${asOfNote()}</div></section>
+
+${dealsBand(3)}
+
+<section class="sec sec--teams lit lit--r"><div class="sec__bg" aria-hidden="true" data-depth="0.12">${photo('floodlights', { alt: '' })}</div><div class="wrap">
+${shead({ sec: 4, k: 'Pick your team', t: 'Indica, sativa, hybrid or CBD.', lede: 'The menu labels products by type. A label describes the plant’s lineage, not a promised effect: how a product feels depends on the person, the dose and the format.' })}
+<div class="teams">${TYPES.map((t) => `<a class="team team--${t.slug}" href="${L(`shop/${t.slug}/`)}" data-tilt><span class="team__num" data-count="${tcount(t.slug)}">${tcount(t.slug)}</span><span class="team__label">${typeLabel(t.slug)}</span><span class="team__meta">items on the menu</span>${ic('arrow', 'team__go')}</a>`).join('')}</div>
+<p class="center-cta">${btn(L('strain-guide/'), 'Open the strain guide', { v: 'ghost' })}</p>
+</div></section>
+
+${rewardsBand(5)}
+
+<section class="sec why"><div class="wrap">
+${shead({ sec: 6, k: 'Why choose Victory', t: esc(src.why.line) })}
+<ol class="why__list">${src.why.items.map(([t, x], i) => `<li class="why__item rv"><span class="why__n" aria-hidden="true">${pad(i + 1)}</span><h3 class="why__t">${esc(t)}</h3><p>${esc(x)}</p></li>`).join('')}</ol>
+</div></section>
+${storeBlock(7)}
+
+<section class="sec"><div class="wrap">
+${shead({ sec: 8, k: 'Film room', t: 'Learn before you buy.', lede: 'Guides and articles from Victory, plus quick references built from the menu.' })}
+<div class="learn">${learnCard('education/', 'Education hub', body('education.html').h1.split(' | ')[0], 'floodlights', 'lcard--xl')}
+${ARTICLES.map(([h, f, img]) => learnCard(h, body(f).h1, 'Article', img)).join('')}
+${learnCard('strain-guide/', 'Strain guide', 'Every strain on the menu, by type', 'dribble')}
+${learnCard('ny-cannabis-rules/', 'NY cannabis rules', 'Age, limits and where to consume', 'wetcourt')}</div>
+</div></section>
+
+<section class="sec playbook" id="playbook"><div class="wrap playbook__grid">
+<div class="playbook__aside rv">${kick('The playbook', 9)}<h2 class="shead__t">Your Bronx dispensary, explained.</h2><div class="prose">${fill(src.intro)}</div>${btn(L('about-us/'), 'More about Victory', { v: 'ghost' })}</div>
+<div class="acc">${src.sections.map((s, i) => `<details class="acc__item"${i === 0 ? ' open' : ''}><summary><span class="acc__n">${pad(i + 1)}</span><h2 class="acc__h">${esc(s.h2)}</h2>${ic('chev', 'acc__chev')}</summary><div class="prose acc__body">${fill(s.html)}</div></details>`).join('')}</div>
+</div></section>`;
+  fs.writeFileSync(DIST + 'index.html', layout({ route: '', title: m.title, desc: m.description, main, cls: 'pg-home', canonical: F.site, jsonld: STORE_LD() }));
+  ROUTES.push('');
+}
+
+function sourcePage(route, file, hero, modules = '', after = '', cut = null) {
+  R = '../';
+  const b = cut ? cutLast(body(file), cut).b : body(file); const m = meta(file);
+  const main = phero({ ...hero, h1: b.h1, trail: [[hero.crumb || b.h1]] }) + modules + `<section class="sec sec--ed">${editorial(b)}</section>` + after;
+  write(route, layout({ route, title: m.title, desc: m.description, main, cls: 'pg-src', canonical: F.site + route }));
+}
+
+function aboutPage() {
+  at('about-us/');
+  const roster = `<section class="sec"><div class="wrap">
+${shead({ k: 'The roster', t: 'Who runs Victory.', lede: 'The facts behind the counter.' })}
+<ul class="roster">
+<li class="roster__item rv"><small>Owners</small><b>${F.owners.join(' & ')}</b></li>
+<li class="roster__item rv"><small>License</small><b>${F.license}</b><span>Conditional Adult-Use Retail Dispensary (${F.program})</span></li>
+<li class="roster__item rv"><small>Community</small><b>Bronx Community Board 10</b><span>${F.cb10}.</span></li>
+<li class="roster__item rv"><small>Open</small><b>7 days · 10 AM to 11 PM</b><span>${F.addr}</span></li>
+</ul></div></section>`;
+  sourcePage('about-us/', 'about-us.html', { k: 'About Victory', crumb: 'About us', line: 'Built On Hustle. Inspired By Victory.', sub: 'Where passion meets premium cannabis.', img: 'crew', ctas: btn(L('shop/'), 'Shop the menu') + btn(L('visit/'), 'Plan your visit', { v: 'ghost' }) }, roster);
+}
+
+function dealsPage() {
+  at('daily-deals/');
+  const mod = `<section class="sec"><div class="wrap">
+${shead({ k: 'Deal day', t: 'Smart savings, backed by knowledge – quality cannabis at a better value every day.', lede: 'Deals live on the menu and change often. Pick a category, then check the live menu for today’s prices.' })}
+${catStrip()}
+<p class="center-cta">${btn(F.shopDeals, 'Today’s deals on the live menu', { ext: true })}</p></div></section>${rewardsBand()}`;
+  sourcePage('daily-deals/', 'daily-deals.html', { k: 'Our deals', crumb: 'Our deals', line: 'Every Day Is Deal Day.', sub: 'Discover limited-time savings across every category.', img: 'sparklers', ctas: btn(F.shopDeals, 'Shop today’s deals', { ext: true }) + btn(L('shop/'), 'Browse the menu', { v: 'ghost' }) }, mod, '', /<(h[2-4]|p)>\s*View Our Latest Deals/);
+}
+
+function eventsPage() {
+  at('events/');
+  const mod = `<section class="sec"><div class="wrap cal-wrap">
+<div class="cal-side rv">${kick('Event calendar')}<h2 class="shead__t">What’s on at Victory.</h2>
+<p class="shead__lede" data-cal-empty>No events are posted for this month yet. Follow <a href="${F.ig}" target="_blank" rel="noopener">${F.igHandle}</a> on Instagram for event announcements, or ask the team in store.</p>
+<div class="ctas">${btn(F.ig, 'Follow on Instagram', { ext: true, icon: 'ig' })}${btn(L('contact/'), 'Pitch an event', { v: 'ghost' })}</div></div>
+<div class="cal glass rv" data-cal aria-live="polite"><div class="cal__head"><button type="button" class="cal__nav" data-cal-prev aria-label="Previous month">${ic('chev')}</button><p class="cal__month" data-cal-title>Event calendar</p><button type="button" class="cal__nav cal__nav--next" data-cal-next aria-label="Next month">${ic('chev')}</button></div>
+<div class="cal__grid" data-cal-grid><p class="cal__fallback">The calendar loads in your browser. No events are posted yet.</p></div></div>
+</div></section>`;
+  sourcePage('events/', 'events.html', { k: 'Events', crumb: 'Events', line: 'Celebrate Every Victory Together.', sub: 'Where Community Comes Together.', img: 'friends', ctas: btn(F.ig, 'Event news on Instagram', { ext: true, icon: 'ig' }) + btn(L('visit/'), 'Visit the store', { v: 'ghost' }) }, mod);
+}
+
+function educationPage() {
+  at('education/');
+  const mod = `<section class="sec"><div class="wrap">
+${shead({ k: 'Study hall', t: 'Start here.', lede: 'Articles from Victory and quick references built from the live menu.' })}
+<div class="learn learn--4">${ARTICLES.map(([h, f, img]) => learnCard(h, body(f).h1, 'Article', img)).join('')}
+${learnCard('strain-guide/', 'Strain guide', 'Every strain on the menu, by type', 'dribble')}${learnCard('product-guide/', 'Product guide', 'Formats, sizes and price ranges', 'court')}${learnCard('ny-cannabis-rules/', 'NY cannabis rules', 'Age, limits and where to consume', 'wetcourt')}${learnCard('first-visit/', 'Your first visit', 'What to bring and what to expect', 'crew')}${learnCard('faq/', 'FAQ', 'Answers from across the site', 'floodlights')}</div></div></section>`;
+  sourcePage('education/', 'education.html', { k: 'Education', crumb: 'Education', line: 'Learn. Explore. Enjoy Responsibly.', sub: 'Where passion meets premium cannabis.', img: 'floodlights', ctas: btn(L('strain-guide/'), 'Strain guide') + btn(L('ny-cannabis-rules/'), 'NY cannabis rules', { v: 'ghost' }) }, mod);
+}
+
+function articlePages() {
+  const next = { 'cbd-for-stress/': ['shop/cbd/', 'Shop CBD products'], 'terpene-profile/': ['strain-guide/', 'Open the strain guide'], 'understanding-cannabinoids/': ['product-guide/', 'Open the product guide'] };
+  for (const [route, file, img] of ARTICLES) {
+    R = '../';
+    const b = body(file); const m = meta(file);
+    const others = ARTICLES.filter((a) => a[0] !== route);
+    const main = phero({ k: 'Article · Victory education', h1: b.h1, img, trail: [['Education', 'education/'], [b.h1.split(':')[0]]], small: true })
+      + `<section class="sec sec--ed">${editorial(b, { toc: false })}</section>
+<section class="sec"><div class="wrap">${shead({ k: 'Keep learning', t: 'Next up.' })}<div class="learn learn--3">${others.map(([h, f, im]) => learnCard(h, body(f).h1, 'Article', im)).join('')}${learnCard(next[route][0], next[route][1], 'From the menu', 'dribble')}</div></div></section>`;
+    write(route, layout({ route, title: m.title, desc: m.description, main, cls: 'pg-article', canonical: F.site + route }));
   }
-  const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-  const toc = secs.filter((s) => s.h2).map((s, i) => `<li><a href="#${slug(s.h2)}"><span>${String(i + 1).padStart(2, '0')}</span>${esc(s.h2)}</a></li>`).join('');
-  return `<section class="read wrap">
-  <aside class="read__aside"><div class="read__toc"><p class="eyebrow">${vmark('vmark--xs')} On this page</p><ol>${toc}</ol></div>${aside}</aside>
-  <div class="read__body prose">
-    ${src.intro ? `<div class="read__intro">${src.intro}</div>` : ''}
-    ${secs.map((s) => `${s.h2 ? `<h2 id="${slug(s.h2)}">${s.h2}</h2>` : ''}${s.html}`).join('\n')}
-  </div>
-</section>`;
 }
 
-function guide(src, { keep = 2, title = 'The Bronx field guide', cut } = {}) {
-  let secs = src.sections;
-  if (cut) {
-    const i = secs.findIndex((s) => s.html.includes(cut));
-    if (i >= 0) { secs = secs.slice(0, i + 1); secs[i] = { ...secs[i], html: secs[i].html.slice(0, secs[i].html.indexOf(cut)).replace(/<[^>]*$/, '') }; }
+function legalPages() {
+  for (const [route, file] of [['privacy-policy/', 'privacy-policy.html'], ['terms-of-service/', 'terms-of-service.html']]) {
+    R = '../';
+    const b = body(file); const m = meta(file);
+    const main = `<section class="shophead lit"><div class="wrap shophead__in">${crumbs([[b.h1.charAt(0) + b.h1.slice(1).toLowerCase()]])}${kick('Legal')}<h1 class="shophead__h1">${esc(b.h1)}</h1></div></section><section class="sec sec--ed">${editorial(b)}</section>`;
+    write(route, layout({ route, title: m.title, desc: m.description, main, cls: 'pg-legal', canonical: F.site + route }));
   }
-  const head = secs.slice(0, keep), rest = secs.slice(keep);
-  return `<section class="fieldguide" id="guide">
-  <div class="wrap fieldguide__in">
-    <header class="fieldguide__head" data-reveal><p class="eyebrow">${vmark('vmark--xs')} ${title}</p><p class="h2">Everything worth knowing before you shop.</p></header>
-    <div class="fieldguide__body prose">
-      ${src.intro ? `<div class="read__intro">${src.intro}</div>` : ''}
-      ${head.map((s) => `<h2>${s.h2}</h2>${s.html}`).join('\n')}
-      <details class="more"><summary><span>Keep reading the full guide</span>${I.plus}</summary><div class="more__in">${rest.map((s) => `<h2>${s.h2}</h2>${s.html}`).join('\n')}</div></details>
-    </div>
-  </div>
-</section>`;
 }
 
-function card(g, i) {
-  const mm = mediaFor(g);
-  const im = IMG_BY_URL[g.url] ? img(IMG_BY_URL[g.url]) : mm ? P + 'assets/prod/' + mm.file : null;
-  const price = PRICE_BY_URL[g.url] || priceFor(g);
-  const cat = CATS.find((c) => c.cat === g.cat) || CATS.find((c) => c.slug === 'cbd');
-  const sizes = g.variants.length > 1 ? `<span class="pcard__sizes">${g.variants.map((v) => `<a href="${v.url}" target="_blank" rel="noopener">${esc(v.size || '—')}</a>`).join('')}</span>` : '';
-  return `<article class="pcard pcard--${cat.color}" data-cat="${g.cat}${isTopical(g) ? ' topical' : ''}" data-brand="${esc(g.brand)}" data-name="${esc((g.brand + ' ' + g.name).toLowerCase())}" data-tilt>
-  <a class="pcard__hit" href="${g.url}" target="_blank" rel="noopener" aria-label="${esc(g.name)} by ${esc(g.brand || 'Victory')}, ${esc(g.variants[0].size)}: open product page"></a>
-  <div class="pcard__top"><span class="pcard__cat">${cat.label.replace(' & Carts', '').replace(' & Gear', '')}</span><span class="pcard__num">${String(i + 1).padStart(2, '0')}</span></div>
-  ${im ? ` <div class="pcard__img"><img src="${im}" alt="${esc(g.name)}" loading="lazy" width="400" height="400"></div>` : `<div class="pcard__jersey" aria-hidden="true"><span>${esc(((g.variants[0].size || '').match(/^[\d.]+\s*(mg|g|oz|ml)\b/i) || [g.variants[0].size || 'V'])[0].toUpperCase().slice(0, 8))}</span></div>`}
-  <div class="pcard__meta"><p class="pcard__brand">${esc(g.brand || 'Victory Dispensary')}</p><h3 class="pcard__name">${esc(g.name)}</h3>${sizes || `<p class="pcard__size">${esc(g.variants[0].size)}</p>`}</div>
-  <div class="pcard__foot">${price ? `<span class="pcard__price">${price}</span>` : '<span class="pcard__price pcard__price--live">Live price on menu</span>'}<span class="pcard__go">Add to cart ${I.arrow}</span></div>
-</article>`;
+// ---- shop
+function shopHub() {
+  R = '../';
+  const priceFrom = (c) => Math.min(...productsIn(c).map((p) => p.price || Infinity));
+  const topBrands = [...BRANDS].filter((b) => b.slug !== 'other').sort((a, b) => b.items.length - a.items.length).slice(0, 12);
+  const main = shopHead({ k: 'Shop', h1: 'Shop the Victory menu', lede: `${PRODUCTS.length} products from the live menu, sorted by category. Open any product for the details, then add it to your cart on the live menu for in-store pickup.`, trail: [['Shop']] })
+    + `<section class="sec sec--tight"><div class="wrap"><ul class="cats">${CATS.map((c) => `<li class="rv"><a class="catcard" href="${L(`shop/${c.slug}/`)}" data-tilt><span class="catcard__med">${med(c)}</span><span class="catcard__txt"><b>${c.label}</b><small>${c.count} items · from $${priceFrom(c)}</small><span>${c.blurb}</span></span>${ic('arrow', 'catcard__go')}</a></li>`).join('')}</ul></div></section>
+<section class="sec"><div class="wrap">${shead({ k: 'Shop by type', t: 'Pick your team.' })}<div class="teams">${TYPES.map((t) => { const n = PRODUCTS.filter((p) => p.type === t.slug).length; return `<a class="team team--${t.slug}" href="${L(`shop/${t.slug}/`)}" data-tilt><span class="team__num">${n}</span><span class="team__label">${typeLabel(t.slug)}</span><span class="team__meta">items on the menu</span>${ic('arrow', 'team__go')}</a>`; }).join('')}</div></div></section>
+<section class="sec"><div class="wrap">${shead({ k: 'Brands', t: 'On the roster.', lede: `${BRANDS.filter((b) => b.slug !== 'other').length} brands on the menu. The most stocked:` })}
+<ul class="brandgrid">${topBrands.map((b) => `<li class="rv"><a class="brandtile" href="${L(`brands/${b.slug}/`)}"><span class="brandtile__ph">${pimg(b.items[0])}</span><b>${esc(b.name)}</b><small>${b.items.length} items</small></a></li>`).join('')}</ul>
+<p class="center-cta">${btn(L('brands/'), 'All brands A to Z', { v: 'ghost' })}${btn(F.shop, 'Open the live menu', { ext: true })}</p>${asOfNote()}</div></section>`;
+  write('shop/', layout({ route: 'shop/', title: 'Shop the Menu | Victory Dispensary Bronx NY', desc: `Browse ${PRODUCTS.length} products from Victory Dispensary’s live menu: flower, pre-rolls, vapes, edibles, concentrates, tinctures, beverages, topicals, CBD and gear.`, main, cls: 'pg-shop' }));
 }
 
-function menuApp(list, { fixedCat = null } = {}) {
-  const groups = group(list).sort((a, b) => (mediaFor(b) || IMG_BY_URL[b.url] ? 1 : 0) - (mediaFor(a) || IMG_BY_URL[a.url] ? 1 : 0));
-  const brands = [...new Set(groups.map((g) => g.brand).filter(Boolean))].sort();
-  const chips = fixedCat ? '' : `<div class="chips" role="group" aria-label="Category"><button class="chip is-on" type="button" data-filter="all">All <span>${groups.length}</span></button>${CATS.map((c) => { const n = group(productsFor(c)).length; return n ? `<button class="chip" type="button" data-filter="${c.cat}">${c.label} <span>${n}</span></button>` : ''; }).join('')}</div>`;
-  return `<section class="menu wrap" data-menu>
-  <div class="menu__bar glass">
-    <label class="menu__search">${I.search}<span class="sr">Search the menu</span><input type="search" placeholder="Search strain, brand or product" data-q autocomplete="off"></label>
-    <label class="menu__brand"><span class="sr">Brand</span><select data-brand-sel><option value="">All brands</option>${brands.map((b) => `<option>${esc(b)}</option>`).join('')}</select></label>
-    <label class="menu__sort"><span class="sr">Sort</span><select data-sort><option value="feat">Featured</option><option value="az">Name A–Z</option><option value="brand">Brand A–Z</option></select></label>
-  </div>
-  ${chips}
-  <p class="menu__count" aria-live="polite"><b data-count>${groups.length}</b> products · tap any card to open it on our live menu and add it to your cart</p>
-  <div class="grid" data-grid>${groups.map(card).join('')}</div>
-  <p class="menu__empty" hidden data-empty>No match on the board. Try another search, or <a href="${SHOP}/" target="_blank" rel="noopener">browse the full live menu</a>.</p>
-</section>`;
+function listingPage(route, { k, h1, lede, trail, items, key, label, art = '', extra = '', title, desc }) {
+  const main = shopHead({ k, h1, lede, trail, art })
+    + `<section class="sec sec--tight sec--list"><div class="wrap">${filters(items, { key, label })}${asOfNote()}</div></section>${extra}`;
+  write(route, layout({ route, title, desc, main, cls: 'pg-list' }));
 }
 
-// ---------- pages ----------
-const M = (f) => meta(f);
-const S = (f) => body(f);
-
-const HOME_FAQ = [
-  ['What is Victory Dispensary?', '<p>Victory is a cannabis retail destination located at 3655 E Tremont Ave, Bronx, NY 10465, United States. Customers can visit the location to explore available adult-use cannabis products and learn more about different product categories.</p>'],
-  ['Where is Victory Dispensary located?', '<p>Victory is located at 3655 E Tremont Ave, Bronx, NY 10465. Customers should use the official website or current business information to confirm hours and services before visiting.</p>'],
-  ['Who can purchase adult-use cannabis?', '<p>New York adult-use cannabis is intended for adults who meet the state\'s age and identification requirements. New York\'s adult-use licensing materials identify 21 as the minimum age associated with adult-use cannabis.</p>'],
-  ['Can I order cannabis online?', '<p>Online ordering depends on the services currently offered by the retailer. Customers searching for dispensary with online ordering Bronx or order cannabis online Bronx should check the current Victory website and menu for available ordering options.</p>'],
-  ['Does Victory offer cannabis pickup?', '<p>Customers searching for dispensary pickup Bronx or cannabis pickup Bronx should check the current ordering system for pickup availability and instructions. Services can change, so current information should always be confirmed before placing an order.</p>'],
-  ['Does Victory offer cannabis delivery?', '<p>Delivery availability should be confirmed through the current Victory ordering information. Searches for weed delivery Bronx, marijuana delivery Bronx, and same day weed delivery Bronx do not necessarily mean that delivery is currently available, because service areas and operating rules can change.</p>'],
-  ['Can I find the Victory cannabis menu online?', '<p>Customers should use the official Victory website to view the most current menu and product availability. Product inventory can change, so the online menu is the appropriate place to check what is currently offered.</p>'],
-];
-
-// HOME
-{
-  const src = S('index.html');
-  const m = M('index.html');
-  const counts = Object.fromEntries(CATS.map((c) => [c.slug, group(productsFor(c)).length]));
-  page({
-    path: '', title: m.title, description: m.description, bodyClass: 'is-home',
-    main: () => `
-<section class="hero" data-hero>
-  <div class="hero__media"><video data-hero-video data-src-lg="${P}assets/video/hero.mp4" data-src-sm="${P}assets/video/hero-m.mp4" poster="${img('hero-poster.jpg')}" muted loop playsinline preload="none" aria-hidden="true" data-parallax="0.25"></video></div>
-  <div class="hero__beams" aria-hidden="true" data-beams><i></i><i></i><i></i></div>
-  <p class="hero__ghost" aria-hidden="true" data-parallax="-0.08">VICTORY</p>
-  <div class="wrap hero__in">
-    <div class="hero__copy">
-      <p class="eyebrow" data-reveal>${vmark('vmark--xs')} Premium cannabis for champions · Throgs Neck, Bronx</p>
-      <p class="hero__display" aria-hidden="true" data-split>This is what <em>winning</em> feels like.</p>
-      <h1 class="hero__h1" data-reveal>${esc(src.h1)}</h1>
-      <div class="cta-row" data-reveal>${btn('Shop now', L('shop/'))}${btn('View best sellers', '#lineup', 'ghost', I.v)}</div>
-    </div>
-    <aside class="board glass" data-reveal data-tilt aria-label="Store status">
-      <div class="board__row"><span class="board__label">Today</span><span class="board__live"><i></i><span data-status-short>Open</span></span></div>
-      <p class="board__time"><span data-clock>10:00</span><small>Bronx time</small></p>
-      <div class="board__score"><div><b>10</b><small>AM open</small></div><div class="board__vs">${I.v}</div><div><b>11</b><small>PM close</small></div></div>
-      <p class="board__addr">${I.pin}${F.address.street}, Bronx</p>
-      <a class="btn btn--gold btn--block" href="${L('pickup-delivery/')}">Order ahead for pickup${I.arrow}</a>
-    </aside>
-  </div>
-  <a class="hero__scroll" href="#plays" aria-label="Scroll to categories"><span></span></a>
-  <button class="hero__vctl" type="button" data-vctl aria-label="Pause background video"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg></button>
-</section>
-
-<div class="led" aria-hidden="true"><div class="led__track">${Array(2).fill(CATS.map((c) => `<span>${c.label}</span><i>${I.v}</i>`).join('')).join('')}</div></div>
-
-<section class="plays" id="plays">
-  <div class="wrap">
-    <header class="sec-head" data-reveal><p class="eyebrow">${vmark('vmark--xs')} Shop by category</p><h2 class="h2">Pick your play.</h2><p class="sec-head__lede">Every category opens a menu of what's actually on our shelves, and every product goes straight to its cart.</p></header>
-    <div class="podium">
-      ${CATS.map((c, i) => `<a class="tile tile--${c.color} ${i < 3 ? 'tile--lg' : ''}" href="${L('shop/' + c.slug + '/')}" data-tilt data-reveal style="--d:${i * 50}ms">
-        <span class="tile__num">${String(i + 1).padStart(2, '0')}</span>
-        ${(() => { const src = c.img ? img(c.img) : c.slug === 'beverages' ? img('p-vanillacola.jpg') : (() => { const m = productsFor(c).map((p) => MEDIA[p.url]).find((m) => m && m.file); return m ? P + 'assets/prod/' + m.file : ''; })(); return src ? `<span class="tile__medal"><img src="${src}" alt="" loading="lazy" width="300" height="300"></span>` : `<span class="tile__medal tile__medal--v">${I.v}</span>`; })()}
-        <span class="tile__t">${c.label}</span>
-        <span class="tile__n">${counts[c.slug]} on the menu ${I.arrow}</span>
-      </a>`).join('')}
-    </div>
-  </div>
-</section>
-
-<section class="lineup" id="lineup">
-  <div class="wrap">
-    <header class="sec-head sec-head--split" data-reveal><div><p class="eyebrow">${vmark('vmark--xs')} Staff picks & featured</p><h2 class="h2">The starting lineup.</h2></div><div class="cta-row">${btn('See the full menu', L('shop/'))}</div></header>
-  </div>
-  <div class="rail" data-rail tabindex="0" aria-label="Staff picks">
-    ${PICKS.map((p, i) => `<a class="pick" href="${p.url}" target="_blank" rel="noopener" data-tilt>
-      <span class="pick__num" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
-      <span class="pick__img"><img src="${img(p.img)}" alt="${esc(p.name)}" loading="lazy" width="400" height="400"></span>
-      <span class="pick__cat">${p.cat} · ${p.size}</span>
-      <span class="pick__name">${esc(p.name)}</span>
-      <span class="pick__brand">${esc(p.brand)}</span>
-      <span class="pick__foot"><b>${p.price}</b><span class="pick__add">Add to cart ${I.arrow}</span></span>
-    </a>`).join('')}
-  </div>
-  <div class="wrap rail__ctrl"><button class="rail__btn" type="button" data-rail-prev aria-label="Previous">${I.arrow}</button><div class="rail__prog"><i data-rail-prog></i></div><button class="rail__btn" type="button" data-rail-next aria-label="Next">${I.arrow}</button></div>
-</section>
-
-<section class="dealband" data-reveal>
-  <div class="dealband__bg" aria-hidden="true"></div>
-  <div class="wrap dealband__in">
-    <p class="dealband__big" data-split>Every day is deal day.</p>
-    <div class="dealband__side"><p>Discover limited-time savings across every category: flower, pre-rolls, vapes, edibles, concentrates and more. Offers change often, so the live board is always current.</p>
-    <div class="cta-row">${btn('Today\'s deals', SHOP + '/deals', 'bone', I.ext, true)}${btn('How deals work', L('daily-deals/'), 'ghost', I.arrow)}</div></div>
-  </div>
-</section>
-
-<section class="why">
-  <div class="wrap why__grid">
-    <figure class="why__photo why__photo--a" data-reveal><img src="${img('ph-friends.jpg')}" alt="Friends laughing together on a city street at night" loading="lazy" width="1920" height="1086" data-parallax="0.06"></figure>
-    <header class="why__head" data-reveal><p class="eyebrow">${vmark('vmark--xs')} Why choose Victory</p><h2 class="h2">We're more than a dispensary. We're a celebration of victory.</h2></header>
-    ${[['Premium Quality', 'Carefully curated selection of the finest cannabis products available in New York.'], ['Community First', 'Supporting local growers and celebrating the cannabis community together.'], ['Expert Staff', 'Knowledgeable team ready to guide you to the perfect products for your needs.'], ['Victory Spirit', 'Every visit is a celebration of choice, freedom, and the victory over limitation.']].map(([t, d], i) => `<div class="stat stat--${i}" data-reveal style="--d:${i * 80}ms"><span class="stat__n">0${i + 1}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}
-    <figure class="why__photo why__photo--b" data-reveal><img src="${img('ph-court.jpg')}" alt="An outdoor basketball court lit up at night" loading="lazy" width="1920" height="1086" data-parallax="0.08"></figure>
-  </div>
-</section>
-
-<section class="league">
-  <div class="wrap league__in">
-    <div class="league__copy" data-reveal>
-      <p class="eyebrow">${vmark('vmark--xs')} Join our rewards program</p>
-      <h2 class="h2">The Victory League.</h2>
-      <p>Earn points on every purchase and unlock perks. Already shopping with us? Sign in to check your balance, view history, and redeem rewards.</p>
-      <div class="cta-row">${btn('Create account', SHOP + '/signup', 'gold', I.ext, true)}${btn('Sign in', SHOP + '/signin', 'ghost', I.ext, true)}</div>
-    </div>
-    <div class="steps3" aria-label="How points work">
-      <div class="step step--1" data-reveal style="--d:0ms"><b>1 pt</b><span>per $1 spent</span><small>on all purchases</small></div>
-      <div class="step step--2" data-reveal style="--d:120ms"><b>100 pts</b><span>= $10 reward</span><small>redeem anytime</small></div>
-      <div class="step step--3" data-reveal style="--d:240ms"><b>2× pts</b><span>member appreciation days</span><small>exclusive dates</small></div>
-    </div>
-  </div>
-</section>
-
-<section class="split">
-  <a class="split__card" href="${L('events/')}" data-reveal data-tilt>
-    <img src="${img('ph-sparklers.jpg')}" alt="Friends holding sparklers on a rooftop at night" loading="lazy" width="1920" height="1086">
-    <span class="split__t"><small>${vmark('vmark--xs')} Events at our store</small><b>Celebrate every victory together.</b><span class="split__go">Events calendar ${I.arrow}</span></span>
-  </a>
-  <a class="split__card" href="${L('education/')}" data-reveal data-tilt style="--d:100ms">
-    <img src="${img('ph-nightout.jpg')}" alt="Two friends walking through the city at night" loading="lazy" width="1920" height="1086">
-    <span class="split__t"><small>${vmark('vmark--xs')} Education hub</small><b>Learn. Explore. Enjoy responsibly.</b><span class="split__go">Read the guides ${I.arrow}</span></span>
-  </a>
-</section>
-
-<section class="learn">
-  <div class="wrap">
-    <header class="sec-head sec-head--split" data-reveal><div><p class="eyebrow">${vmark('vmark--xs')} Rookie to all-star</p><h2 class="h2">Know the game.</h2></div><div class="cta-row">${btn('All guides', L('education/'))}</div></header>
-    <div class="learn__grid">
-      ${[['ny-cannabis-rules/', 'New York rules', 'Who can buy, how much you can carry, where you can consume.'], ['strain-guide/', 'Strain guide', 'Indica, sativa, hybrid, and why terpenes matter more.'], ['product-guide/', 'Product guide', 'Flower to tinctures: how every format works.'], ['understanding-cannabinoids/', 'Cannabinoids', 'THC, CBD and the endocannabinoid system.'], ['terpene-profile/', 'Terpenes', 'Aroma, flavor, and reading a terpene profile.'], ['cbd-for-stress/', 'CBD & everyday calm', 'What to know about cannabidiol.']].map(([h, t, d], i) => `<a class="lcard" href="${L(h)}" data-reveal style="--d:${i * 60}ms"><span class="lcard__lvl" aria-hidden="true">${'<i></i>'.repeat(Math.min(3, i % 3 + 1))}</span><b>${t}</b><span>${d}</span>${I.arrow}</a>`).join('')}
-    </div>
-  </div>
-</section>
-
-${guide(src, { keep: 2, cut: 'Shop By Category' })}
-
-<section class="faq wrap" id="faq">
-  <header class="sec-head" data-reveal><p class="eyebrow">${vmark('vmark--xs')} Victory Dispensary Bronx FAQs</p><h2 class="h2">Quick answers.</h2></header>
-  ${faqList(HOME_FAQ)}
-  <div class="cta-row">${btn('All FAQs', L('faq/'))}</div>
-</section>
-
-${visitBlock()}
-`,
-  });
-}
-
-function faqList(items) {
-  return `<div class="faq__list">${items.map(([q, a], i) => `<details class="qa" ${i === 0 ? 'open' : ''}><summary><span class="qa__n">${String(i + 1).padStart(2, '0')}</span><span class="qa__q">${q}</span>${I.plus}</summary><div class="qa__a">${a}</div></details>`).join('')}</div>`;
-}
-function visitBlock() {
-  return `<section class="visit" id="visit">
-  <div class="wrap visit__in">
-    <div class="visit__copy" data-reveal>
-      <p class="eyebrow">${vmark('vmark--xs')} Give us a visit</p>
-      <h2 class="h2">Home field: East Tremont Ave.</h2>
-      <dl class="visit__dl">
-        <div><dt>${I.pin}Our location</dt><dd>${F.address.street}, Bronx, NY 10465, United States</dd></div>
-        <div><dt>${I.clock}Business hours</dt><dd>Monday – Sunday: 10:00 AM – 11:00 PM, 7 days a week. <span class="status" data-status></span></dd></div>
-        <div><dt>${I.phone}Phone</dt><dd><a href="tel:${F.phone}">${F.phoneDisplay}</a></dd></div>
-        <div><dt>${I.mail}Email</dt><dd><a href="mailto:${F.email}">${F.email}</a></dd></div>
-      </dl>
-      <div class="cta-row">${btn('Get directions', DIRECTIONS, 'gold', I.pin, true)}${btn('Visit info', L('visit/'), 'ghost', I.arrow)}</div>
-    </div>
-    <div class="visit__map" data-reveal><iframe title="Map to Victory Dispensary" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent('Victory Dispensary, 3655 E Tremont Ave, Bronx, NY 10465')}&output=embed"></iframe><span class="visit__pin" aria-hidden="true">${I.v}</span></div>
-  </div>
-</section>`;
-}
-
-
-// SHOP HUB
-page({
-  path: 'shop/', title: 'Bronx Cannabis Menu | Shop Flower, Vapes, Edibles & More | Victory Dispensary',
-  description: 'Browse the Victory Dispensary Bronx cannabis menu: flower, pre-rolls, vapes, edibles, concentrates, tinctures, beverages, topicals, CBD and merch. Tap any product to add it to your cart for pickup.',
-  main: () => `${hero({ eyebrow: 'The Bronx cannabis menu', h1: 'Shop the menu.', lede: 'Filter, search, tap. Every product opens on our live menu, where you add it to your cart and check out for pickup at 3655 E Tremont Ave.', photo: 'ph-crew.jpg', ctas: [btn('Open the live cart', SHOP + '/', 'gold', I.bag, true), btn('Today\'s deals', SHOP + '/deals', 'ghost', I.ext, true)] })}
-  ${menuApp(LIVE.filter((p) => p.cat !== 'merch'))}
-  <section class="wrap catstrip">${CATS.map((c) => `<a href="${L('shop/' + c.slug + '/')}">${c.label}${I.arrow}</a>`).join('')}</section>`,
-});
-
-// CATEGORY PAGES
-const CAT_COPY = (() => {
-  const src = S('index.html');
-  const menuSec = src.sections.find((s) => /Explore the Bronx Cannabis Menu/.test(s.h2));
-  const out = {};
-  if (menuSec) for (const part of menuSec.html.split(/(?=<h3>)/)) {
-    const m = part.match(/^<h3>([^<]*)<\/h3>/); if (!m) continue;
-    const k = m[1].toLowerCase();
-    const key = /flower/.test(k) ? 'flower' : /pre-roll|pre roll/.test(k) ? 'pre-rolls' : /edible/.test(k) ? 'edibles' : /vape/.test(k) ? 'vapes' : /concentrate/.test(k) ? 'concentrates' : /tincture/.test(k) ? 'tinctures' : /beverage/.test(k) ? 'beverages' : /cbd/.test(k) ? 'cbd' : null;
-    if (key) out[key] = part;
+function categoryPages() {
+  for (const c of CATS) {
+    R = '../../';
+    const items = productsIn(c);
+    const liveLink = c.topical ? `${F.shop}collection/cbd` : F.shop + c.live;
+    const extra = `<section class="sec"><div class="wrap split">
+<div class="rv">${kick('Good to know')}<h2 class="shead__t">${c.label}, explained.</h2><p class="shead__lede">${c.blurb}</p>
+<div class="ctas">${btn(L('product-guide/') + '#' + c.slug, 'Read the product guide', { v: 'ghost' })}${btn(liveLink, `${c.short || c.label} on the live menu`, { ext: true })}</div></div>
+<div class="rv">${kick('Keep shopping')}${catStrip(c.slug)}</div></div></section>`;
+    listingPage(`shop/${c.slug}/`, {
+      k: `Shop · ${c.label}`, h1: c.label, lede: `${items.length} ${c.label.toLowerCase()} products from Victory’s live menu. Filter by type, brand or price, then add to your cart on the live menu.`,
+      trail: [['Shop', 'shop/'], [c.label]], items, key: c.slug === 'merch' ? 'none' : 'type', label: c.label.toLowerCase(), art: `<span class="shophead__med">${med(c)}</span>`, extra,
+      title: `${c.label} | Shop Victory Dispensary Bronx NY`, desc: `Shop ${items.length} ${c.label.toLowerCase()} products at Victory Dispensary, 3655 E Tremont Ave, Bronx. Prices and potency from the live menu.`,
+    });
   }
-  return out;
-})();
-for (const c of CATS) {
-  const list = productsFor(c);
-  const photo = { flower: 'ph-court.jpg', 'pre-rolls': 'ph-friends.jpg', vapes: 'ph-crew.jpg', edibles: 'ph-sparklers.jpg', concentrates: 'ph-dribble.jpg', tinctures: 'ph-nightout.jpg', beverages: 'ph-sparklers.jpg', topicals: 'ph-nightout.jpg', cbd: 'ph-friends.jpg', merch: 'ph-dribble.jpg' }[c.slug];
-  page({
-    path: `shop/${c.slug}/`, title: `${c.label} in the Bronx | Shop ${c.label} | Victory Dispensary`,
-    description: `Shop ${c.label.toLowerCase()} at Victory Dispensary, 3655 E Tremont Ave, Bronx NY. ${c.blurb}`,
-    main: () => `${hero({ eyebrow: `Bronx menu · ${c.label}`, h1: `${c.label}.`, lede: c.blurb + ' Tap a product to open it on our live menu and add it to your cart.', photo, ctas: [btn(`Shop all ${c.label.toLowerCase()} on the live menu`, `${SHOP}/collection/${c.col}`, 'gold', I.bag, true), btn('Back to full menu', L('shop/'), 'ghost', I.arrow)] })}
-    ${menuApp(list, { fixedCat: c.cat })}
-    ${CAT_COPY[c.slug] ? `<section class="wrap catcopy prose" data-reveal>${CAT_COPY[c.slug].replace('<h3>', '<h2>').replace('</h3>', '</h2>').replace(/<h4>/g, '<h3>').replace(/<\/h4>/g, '</h3>')}<p><a href="${L('product-guide/')}">Read the full product guide</a></p></section>` : ''}
-    <section class="wrap catstrip">${CATS.filter((x) => x !== c).map((x) => `<a href="${L('shop/' + x.slug + '/')}">${x.label}${I.arrow}</a>`).join('')}</section>`,
-  });
+  for (const t of TYPES.filter((x) => x.slug !== 'cbd')) {
+    R = '../../';
+    const items = PRODUCTS.filter((p) => p.type === t.slug);
+    listingPage(`shop/${t.slug}/`, {
+      k: 'Shop by type', h1: typeLabel(t.slug), lede: `Every product the live menu labels ${typeLabel(t.slug).toLowerCase()}, across flower, pre-rolls, vapes and edibles. A type label describes lineage, not a promised effect.`,
+      trail: [['Shop', 'shop/'], [typeLabel(t.slug)]], items, key: 'cat', label: `${t.slug} products`, art: `<span class="shophead__type tag tag--${t.slug}">${typeLabel(t.slug)}</span>`,
+      extra: `<section class="sec"><div class="wrap center-cta">${btn(L('strain-guide/'), 'Open the strain guide', { v: 'ghost' })}${TYPES.filter((x) => x.slug !== t.slug).map((x) => btn(L(`shop/${x.slug}/`), `Shop ${typeLabel(x.slug)}`, { v: 'ghost' })).join('')}</div></section>`,
+      title: `${typeLabel(t.slug)} Products | Victory Dispensary Bronx NY`, desc: `Shop ${items.length} ${t.slug} products at Victory Dispensary in the Bronx: flower, pre-rolls, vapes and more from the live menu.`,
+    });
+  }
 }
 
-// DEALS
-{
-  const src = S('daily-deals.html'); const m = M('daily-deals.html');
-  page({
-    path: 'daily-deals/', title: m.title, description: m.description,
-    main: () => `${hero({ eyebrow: 'Our deals', display: 'Every day<br>is deal day.', h1: esc(src.h1), lede: 'Discover limited-time savings across every category.', photo: 'ph-dribble.jpg', ctas: [btn('Explore deals', SHOP + '/deals', 'gold', I.ext, true), btn('Shop cannabis', L('shop/'), 'ghost', I.bag)] })}
-    <section class="wrap dealgrid">
-      ${['Daily cannabis specials', 'Discounted cannabis products', 'Featured flower deals', 'Pre roll promotions', 'Edible and gummy specials', 'Vape and cartridge offers', 'Concentrate promotions', 'Selected cannabis beverage offers', 'Featured cannabis brands', 'Seasonal promotions'].map((t, i) => `<a class="dtile ${i % 4 === 1 ? 'dtile--uv' : i % 4 === 3 ? 'dtile--brick' : ''}" href="${SHOP}/deals" target="_blank" rel="noopener" data-reveal style="--d:${i * 40}ms"><span class="dtile__n">${String(i + 1).padStart(2, '0')}</span><b>${t}</b>${I.ext}</a>`).join('')}
-    </section>
-    <section class="league league--inline"><div class="wrap league__in"><div class="league__copy" data-reveal><p class="eyebrow">${vmark('vmark--xs')} Join our rewards program</p><h2 class="h2">Earn points on every purchase, unlock perks.</h2><div class="cta-row">${btn('Create account', SHOP + '/signup', 'gold', I.ext, true)}${btn('Sign in', SHOP + '/signin', 'ghost', I.ext, true)}</div></div><div class="steps3"><div class="step step--1" data-reveal><b>1 pt</b><span>per $1 spent</span><small>on all purchases</small></div><div class="step step--2" data-reveal><b>100 pts</b><span>= $10 reward</span><small>redeem anytime</small></div><div class="step step--3" data-reveal><b>2× pts</b><span>member appreciation days</span><small>exclusive dates</small></div></div></div></section>
-    ${article(src, { cut: 'View Our Latest Deals' })}`,
-  });
+function productPages() {
+  const DISCLAIMER = '*This % may represent an aggregate of THC/CBD, THCa/CBDa, THCb/CBDb within the product. Consumers should review the actual product label for exact % of THC/CBD.';
+  for (const p of PRODUCTS) {
+    R = '../../../';
+    const catSlug = p.topical ? 'topicals' : p.cat;
+    const c = catOf(catSlug);
+    const same = productsIn(c).filter((x) => x.slug !== p.slug);
+    const pool = [...same.filter((x) => x.type && x.type === p.type), ...same.filter((x) => !(x.type && x.type === p.type))];
+    if (pool.length < 8) pool.push(...PRODUCTS.filter((x) => x.slug !== p.slug && !pool.includes(x) && x.cat !== 'merch' && (p.type ? x.type === p.type : true)));
+    if (pool.length < 8) pool.push(...PRODUCTS.filter((x) => x.slug !== p.slug && !pool.includes(x) && x.cat === p.cat));
+    const related = pool.slice(0, 8);
+    const bh = brandHref(p);
+    const meter = p.thc ? `<div class="meter" role="img" aria-label="THC ${p.thc}% on a 0 to 100% scale">${Array.from({ length: 10 }, (_, i) => `<i style="--f:${Math.max(0, Math.min(1, p.thc / 10 - i)).toFixed(2)}"></i>`).join('')}</div>` : '';
+    const stats = [p.thc && ['THC', p.thc], p.cbd && ['CBD', p.cbd], p.tac && ['TAC', p.tac]].filter(Boolean);
+    const main = `<section class="pdp lit"><div class="wrap">${crumbs([['Shop', 'shop/'], [c.label, `shop/${catSlug}/`], [p.strain]])}
+<div class="pdp__grid">
+<div class="pdp__media"><div class="pdp__ph" data-tilt>${pimg(p, { eager: true })}<i class="card__glint" aria-hidden="true"></i></div>${p.stock ? '<p class="pdp__stock">The live menu shows a stock photo for this item; the packaging may differ.</p>' : ''}</div>
+<div class="pdp__info">
+<p class="pdp__brand">${bh ? `<a href="${bh}">${esc(p.brand)}</a>` : esc(p.brand)}</p>
+<h1 class="pdp__h1">${esc(p.strain)}</h1>
+<p class="pdp__meta">${tag(p.type)}<span>${esc(p.size)}</span><span>${c.label}</span>${p.kind ? `<span>${esc(p.kind.toLowerCase())}</span>` : ''}</p>
+${stats.length ? `<dl class="pdp__stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}%</dd></div>`).join('')}</dl>${meter}<p class="pdp__note">${DISCLAIMER}</p>` : ''}
+<div class="pdp__buy"><p class="pdp__price"><span class="sr">Price </span>${p.priceText}</p>
+<div class="ctas ctas--stack">${btn(p.url, 'Add to cart on the live menu', { ext: true, icon: 'bag', cls: 'btn--lg' })}${btn('tel:' + F.phone, 'Ask the team · ' + F.phoneDisplay, { v: 'ghost', icon: 'phone' })}</div></div>
+<ul class="pdp__facts"><li>${ic('pin')}<span>Pickup at ${F.street}, ${F.city}</span></li><li>${ic('clock')}<span>Open 7 days, 10 AM to 11 PM</span></li><li>${ic('id')}<span>21+ with a valid government-issued ID</span></li></ul>
+<p class="asof asof--sm">Price and potency as listed on the live menu on ${F.asOf}. Check the live menu and the product label for current details.</p>
+</div></div></div></section>
+<section class="sec"><div class="wrap">${shead({ k: 'More like this', t: `More ${c.label.toLowerCase()}.` })}<div class="grid grid--4">${related.map(card).join('')}</div>
+<p class="center-cta">${btn(L(`shop/${catSlug}/`), `All ${c.label.toLowerCase()}`, { v: 'ghost' })}${bh ? btn(bh, `More from ${esc(p.brand)}`, { v: 'ghost' }) : ''}</p></div></section>`;
+    write(`shop/product/${p.slug}/`, layout({ route: `shop/product/${p.slug}/`, title: `${p.name} | ${p.brand} | Victory Dispensary Bronx`, desc: `${p.name} by ${p.brand}${p.type ? `, ${typeLabel(p.type).toLowerCase()}` : ''}${p.thc ? `, THC ${p.thc}%` : ''}. ${p.priceText} on Victory Dispensary’s live menu. Pickup at 3655 E Tremont Ave, Bronx.`, main, cls: 'pg-pdp' }));
+  }
 }
 
-// EVENTS
-{
-  const src = S('events.html'); const m = M('events.html');
-  page({
-    path: 'events/', title: m.title, description: m.description,
-    main: () => `${hero({ eyebrow: 'Events', display: 'Celebrate every<br>victory together.', h1: esc(src.h1), lede: 'Where community comes together. Brand experiences, education and local activities for adults 21+.', photo: 'ph-sparklers.jpg', ctas: [btn('Upcoming events', '#calendar'), btn('Follow on Instagram', F.instagram, 'ghost', I.ig, true)] })}
-    <section class="wrap cal" id="calendar" data-cal>
-      <header class="sec-head sec-head--split" data-reveal><div><p class="eyebrow">${vmark('vmark--xs')} Events calendar</p><h2 class="h2" data-cal-title>This month</h2></div><div class="cal__nav"><button class="rail__btn rail__btn--prev" type="button" data-cal-prev aria-label="Previous month">${I.arrow}</button><button class="rail__btn" type="button" data-cal-next aria-label="Next month">${I.arrow}</button></div></header>
-      <div class="cal__legend"><span><i class="dot dot--gold"></i>Special events</span><span><i class="dot dot--uv"></i>Community events</span></div>
-      <div class="cal__grid" data-cal-grid aria-live="polite"></div>
-      <p class="cal__note">No public events are posted for this month yet. Event dates, participating brands and activities are announced on our <a href="${F.instagram}" target="_blank" rel="noopener">Instagram</a> and in store. The store is open every day, 10 AM – 11 PM.</p>
-    </section>
-    <section class="wrap evtypes">${['Cannabis education and product information', 'Brand-focused experiences and introductions', 'Information about different cannabis product categories', 'Community-oriented activities', 'Opportunities to learn more about responsible cannabis use', 'Information about participating cannabis brands', 'Updates about special events and scheduled activities', 'Helpful conversations with knowledgeable cannabis retail staff'].map((t, i) => `<div class="evt" data-reveal style="--d:${i * 40}ms"><span>${String(i + 1).padStart(2, '0')}</span>${t}</div>`).join('')}</section>
-    ${article(src)}`,
-  });
+function brandPages() {
+  const list = BRANDS.filter((b) => b.slug !== 'other');
+  R = '../';
+  const letters = [...new Set(list.map((b) => (/[a-z]/i.test(b.name[0]) ? b.name[0].toUpperCase() : '#')))];
+  const main = shopHead({ k: 'Brands', h1: 'Brands A to Z', lede: `${list.length} brands on Victory’s menu, from flower growers to rolling papers. Pick one to see everything it has on the menu.`, trail: [['Shop', 'shop/'], ['Brands']] })
+    + `<section class="sec sec--tight"><div class="wrap"><nav class="az" aria-label="Jump to letter">${letters.map((l) => `<a href="#az-${l === '#' ? 'num' : l}">${l}</a>`).join('')}</nav>
+${letters.map((l) => `<div class="azgrp" id="az-${l === '#' ? 'num' : l}"><h2 class="azgrp__h">${l}</h2><ul class="brandgrid">${list.filter((b) => (/[a-z]/i.test(b.name[0]) ? b.name[0].toUpperCase() : '#') === l).map((b) => `<li><a class="brandtile" href="${L(`brands/${b.slug}/`)}"><span class="brandtile__ph">${pimg(b.items[0])}</span><b>${esc(b.name)}</b><small>${b.items.length} item${b.items.length > 1 ? 's' : ''} · ${[...new Set(b.items.map(catLabelOf))].join(', ')}</small></a></li>`).join('')}</ul></div>`).join('')}
+${asOfNote()}</div></section>`;
+  write('brands/', layout({ route: 'brands/', title: 'Cannabis Brands A to Z | Victory Dispensary Bronx NY', desc: `${list.length} brands on Victory Dispensary’s menu in the Bronx. Browse each brand’s flower, pre-rolls, vapes, edibles and more.`, main, cls: 'pg-list' }));
+  for (const b of list) {
+    R = '../../';
+    const cats = new Set(b.items.map((p) => p.cat));
+    listingPage(`brands/${b.slug}/`, {
+      k: 'Brand', h1: b.name, lede: `${b.items.length} ${b.name} item${b.items.length > 1 ? 's' : ''} on Victory’s menu.`, trail: [['Brands', 'brands/'], [b.name]], items: b.items,
+      key: cats.size > 1 ? 'cat' : 'type', label: `${b.name} products`,
+      extra: `<section class="sec"><div class="wrap center-cta">${btn(L('brands/'), 'All brands', { v: 'ghost' })}${btn(L('shop/'), 'Shop by category', { v: 'ghost' })}</div></section>`,
+      title: `${b.name} | Brands at Victory Dispensary Bronx NY`, desc: `Shop ${b.name} at Victory Dispensary in the Bronx: ${b.items.length} item${b.items.length > 1 ? 's' : ''} from the live menu.`,
+    });
+  }
 }
 
-// EDUCATION HUB
-{
-  const src = S('education.html'); const m = M('education.html');
-  page({
-    path: 'education/', title: m.title, description: m.description,
-    main: () => `${hero({ eyebrow: 'Education hub', display: 'Learn. Explore.<br>Enjoy responsibly.', h1: esc(src.h1), lede: 'Where passion meets premium cannabis. Straight answers in plain language, no hype.', photo: 'ph-nightout.jpg', ctas: [btn('View blogs', '#blogs'), btn('Shop cannabis', L('shop/'), 'ghost', I.bag)] })}
-    <section class="wrap blogs" id="blogs">
-      ${[['understanding-cannabinoids/', 'Understanding Cannabinoids: THC, CBD and More', 'ph-crew.jpg', 'Science'], ['terpene-profile/', 'Terpene Profile Guide: Understanding Cannabis Terpenes', 'ph-court.jpg', 'Flavor'], ['cbd-for-stress/', 'CBD for Stress: Understanding Cannabidiol and Its Potential', 'ph-friends.jpg', 'Wellness'], ['ny-cannabis-rules/', 'New York Cannabis Rules: The Bronx Playbook', 'ph-dribble.jpg', 'Law'], ['strain-guide/', 'Strain Guide: Indica, Sativa, Hybrid', 'ph-sparklers.jpg', 'Flower'], ['product-guide/', 'Product Guide: Every Format Explained', 'ph-nightout.jpg', 'Products']].map(([h, t, ph, tag], i) => `<a class="bcard ${i === 0 ? 'bcard--lg' : ''}" href="${L(h)}" data-reveal data-tilt style="--d:${i * 60}ms"><img src="${img(ph)}" alt="" loading="lazy" width="1920" height="1086"><span class="bcard__t"><small>${tag}</small><b>${t}</b><span class="split__go">Read ${I.arrow}</span></span></a>`).join('')}
-    </section>
-    ${article(src)}`,
-  });
+// ---- guides and service pages (new pages: facts from client-facts.json, the live menu, or the client's own copy, quoted)
+function simplePage(route, { k, h1, line = '', img = 'floodlights', trail, main, title, desc, cls = 'pg-new', jsonld = '' }) {
+  at(route);
+  const top = phero({ k, h1, line, img, trail, small: true });
+  write(route, layout({ route, title, desc, main: top + main, cls, jsonld }));
+}
+const quote = (text, from, href) => `<blockquote class="quote rv"><p>${text}</p><footer>From Victory’s <a href="${L(href)}">${from}</a> page</footer></blockquote>`;
+
+function strainGuide() {
+  at('strain-guide/');
+  const groups = [['indica', 'Indica'], ['sativa', 'Sativa'], ['hybrid', 'Hybrid'], ['mixed', 'Listed as more than one type'], [null, 'Type not listed']];
+  const row = (s) => `<li class="strain" data-name="${esc(s.name.toLowerCase())}"><span class="strain__name">${esc(s.name)}</span>${s.type && s.type !== 'mixed' ? tag(s.type) : ''}<span class="strain__forms">${s.items.map((p) => `<a href="${L(`shop/product/${p.slug}/`)}">${esc(catLabelOf(p))} · ${esc(p.size)}${p.thc ? ` · ${pct(p.thc)} THC` : ''}</a>`).join('')}</span></li>`;
+  const main = `<section class="sec sec--tight"><div class="wrap">
+<div class="guide-intro rv"><p class="shead__lede">Every strain name on Victory’s menu, grouped by the type the menu lists. Type labels describe lineage, not a promised effect: how a product feels depends on the person, the dose and the format. Tap a format to open the product.</p>
+<label class="field field--q">${ic('search')}<span class="sr">Find a strain</span><input type="search" placeholder="Find a strain" data-list-q autocomplete="off"></label></div>
+${groups.map(([t, l]) => { const ss = STRAINS.filter((s) => s.type === t); if (!ss.length) return ''; return `<div class="sgrp" id="${t || 'unlisted'}" data-list-grp><h2 class="sgrp__h">${t && t !== 'mixed' ? tag(t) : ''}${l} <small>${ss.length} strains</small></h2><ul class="strains">${ss.map(row).join('')}</ul></div>`; }).join('')}
+<p class="empty" data-list-empty hidden>No strain matches that name.</p>${asOfNote()}
+<p class="center-cta">${btn(L('education/') + eduAnchor('Cannabis Flower Bronx'), 'Indica, sativa and hybrid on the Education page', { v: 'ghost' })}</p></div></section>`;
+  simplePage('strain-guide/', { k: 'Strain guide', h1: 'Strain guide', line: `${STRAINS.length} strains on the menu, by type.`, img: 'dribble', trail: [['Education', 'education/'], ['Strain guide']], main, title: 'Strain Guide | Indica, Sativa & Hybrid Strains | Victory Dispensary Bronx', desc: `Every strain on Victory Dispensary’s menu grouped by indica, sativa and hybrid, with formats, sizes and THC from the live menu.` });
 }
 
-// ARTICLES (existing URLs)
-for (const [f, photo, tag] of [['cbd-for-stress.html', 'ph-friends.jpg', 'Wellness'], ['terpene-profile.html', 'ph-court.jpg', 'Flavor'], ['understanding-cannabinoids.html', 'ph-crew.jpg', 'Science']]) {
-  const src = S(f); const m = M(f); const slug = f.replace('.html', '');
-  page({
-    path: slug + '/', title: m.title, description: m.description, bodyClass: 'is-article',
-    ld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: src.h1, publisher: { '@id': SITE + '/#store' }, mainEntityOfPage: SITE + '/' + slug + '/' }],
-    main: () => `${hero({ eyebrow: `Education · ${tag}`, h1: esc(src.h1), lede: m.description, photo, ctas: [btn('Back to the hub', L('education/'), 'ghost', I.arrow)] })}
-    ${article(src, { aside: `<a class="aside-cta glass" href="${L('shop/')}"><b>Ready to shop?</b><span>Browse the menu and reserve for pickup.</span>${I.arrow}</a>` })}`,
-  });
+function productGuide() {
+  at('product-guide/');
+  const eduPre = { flower: 'Cannabis Flower Bronx', 'pre-rolls': 'Buy Cannabis Flower Bronx, Pre Rolls', vapes: 'Buy Cannabis Concentrates Bronx', edibles: 'Cannabis Edibles Bronx', beverages: 'Cannabis Edibles Bronx', concentrates: 'Buy Cannabis Concentrates Bronx', tinctures: 'Cannabis Tinctures Bronx', cbd: 'Cannabis Tinctures Bronx', topicals: 'Cannabis Tinctures Bronx' };
+  const main = `<section class="sec sec--tight"><div class="wrap">
+<p class="shead__lede guide-intro rv">What each category on Victory’s menu is, how it is sold, and what it costs today. Numbers come from the live menu on ${F.asOf}.</p>
+<div class="pguide">${CATS.map((c) => {
+    const items = productsIn(c); const prices = items.map((p) => p.price).filter(Boolean);
+    const sizes = [...new Set(items.map((p) => p.size).filter(Boolean))].slice(0, 6);
+    const brands = new Set(items.map((p) => p.brandSlug)).size;
+    const thc = items.map((p) => p.thc).filter(Boolean);
+    const e = eduPre[c.slug] ? eduAnchor(eduPre[c.slug]) : '';
+    return `<article class="pg-cat rv" id="${c.slug}"><div class="pg-cat__head"><span class="pg-cat__med">${med(c)}</span><div><h2>${c.label}</h2><p>${c.blurb}</p></div></div>
+<dl class="pg-cat__stats"><div><dt>On the menu</dt><dd>${items.length}</dd></div><div><dt>Price range</dt><dd>$${Math.min(...prices)} to $${Math.max(...prices)}</dd></div><div><dt>Brands</dt><dd>${brands}</dd></div>${thc.length ? `<div><dt>THC listed</dt><dd>${pct(Math.min(...thc))} to ${pct(Math.max(...thc))}</dd></div>` : ''}</dl>
+${sizes.length ? `<p class="pg-cat__sizes"><b>Sizes:</b> ${sizes.map(esc).join(' · ')}</p>` : ''}
+<div class="ctas">${btn(L(`shop/${c.slug}/`), `Shop ${c.label.toLowerCase()}`)}${e ? btn(L('education/') + e, 'Read more on the Education page', { v: 'ghost' }) : ''}</div></article>`;
+  }).join('')}</div></div></section>`;
+  simplePage('product-guide/', { k: 'Product guide', h1: 'Product guide', line: 'Formats, sizes and price ranges, straight from the menu.', img: 'court', trail: [['Education', 'education/'], ['Product guide']], main, title: 'Cannabis Product Guide | Victory Dispensary Bronx NY', desc: 'Flower, pre-rolls, vapes, edibles, concentrates, tinctures, beverages, topicals and CBD at Victory Dispensary: what each is, sizes and price ranges from the live menu.' });
 }
 
-// ABOUT
-{
-  const src = S('about-us.html'); const m = M('about-us.html');
-  page({
-    path: 'about-us/', title: m.title, description: m.description,
-    main: () => `${hero({ eyebrow: 'About us', display: 'Built on hustle.<br>Inspired by victory.', h1: esc(src.h1), lede: 'Where passion meets premium cannabis.', photo: 'ph-court.jpg', ctas: [btn('Visit Victory', L('visit/')), btn('Shop cannabis', L('shop/'), 'ghost', I.bag)] })}
-    <section class="owners wrap">
-      <div class="owners__card glass" data-reveal>
-        <p class="eyebrow">${vmark('vmark--xs')} The team behind the counter</p>
-        <h2 class="h2">Bronx-owned. State-licensed.</h2>
-        <p>Victory Dispensary LLC is owned by Francisco Gomez and Ali Ali Zindani, who presented the business to Bronx Community Board 10 as a source of local jobs and a legal alternative to unlicensed smoke shops in the area. We operate under New York's CAURD (Conditional Adult-Use Retail Dispensary) program.</p>
-        <div class="owners__lic"><span>License no.</span><b>${F.license}</b></div>
-      </div>
-      <div class="owners__trio">
-        ${[['For the customers', 'At Victory Dispensary, the customer experience always comes first. We focus on transparency, comfort, and trust, creating a space where everyone feels welcome. Our goal is simple: deliver reliable products, clear education, and service you can count on.'], ['Order online, pickup with ease', 'At Victory Dispensary, we’re proud to be part of the local community, providing a welcoming space where premium cannabis products and exceptional customer service come together. Whether you’re visiting us for the first time or returning as a valued customer, our knowledgeable team is here to help you explore a carefully curated selection of high-quality cannabis products. From personalized recommendations to a seamless shopping experience, we’re committed to making every visit convenient, comfortable, and memorable.'], ['Your neighbourhood cannabis experience', 'At Victory Dispensary, we’re proud to be part of the local community, offering a welcoming space where quality cannabis products and exceptional service come together. Whether you’re a first-time visitor or a returning customer, our knowledgeable team is here to help you explore a carefully curated selection of premium cannabis products. From personalized recommendations to a seamless shopping experience, we’re committed to making every visit comfortable, convenient, and memorable.']].map(([t, d], i) => `<div class="stat stat--${i}" data-reveal style="--d:${i * 80}ms"><span class="stat__n">0${i + 1}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}
-      </div>
-      <p class="owners__tag" data-reveal>Trusted by Victory Dispensary: <b>Quality cannabis. Knowledgeable guidance. A better way to shop.</b></p>
-    </section>
-    ${article(src, { cut: 'For the customers' })}`,
-  });
+function rulesPage() {
+  at('ny-cannabis-rules/');
+  const rules = [
+    ['Age', 'Adults 21 and older can purchase adult-use cannabis products.', '“New York’s Office of Cannabis Management states that adults 21 and older can purchase adult-use cannabis products.”', 'Our deals', 'daily-deals/'],
+    ['Possession', 'Up to three ounces of cannabis and up to 24 grams of concentrated cannabis.', '“New York law permits adults 21 and older to possess up to three ounces of cannabis and up to 24 grams of concentrated cannabis, subject to applicable laws and regulations.”', 'Education', 'education/'],
+    ['Where to consume', 'Not in vehicles, on federal property, or where smoking or vaping tobacco is prohibited.', '“…restrictions apply to places such as vehicles, federal property, and locations where smoking or vaping tobacco is prohibited. Cannabis should never be used while driving or operating a vehicle.”', 'Education', 'education/'],
+    ['Delivery', 'Delivery requires the customer to be 21+, with ID and age verification.', '“For delivery, state guidance states that customers must be 21 or older and that identification and age verification are required when cannabis is delivered.”', 'Our deals', 'daily-deals/'],
+    ['Check the package', 'Look for the universal symbol and the lab-testing QR code or URL.', '“New York’s Office of Cannabis Management advises consumers to look for the required universal symbol on cannabis packaging and use the available product information and QR code or URL to verify laboratory testing information when applicable.”', 'Our deals', 'daily-deals/'],
+    ['Store it safely', 'Lock it up, away from children and pets.', '“Store cannabis products securely and keep them away from children and anyone who should not have access to them.”', 'Our deals', 'daily-deals/'],
+  ];
+  const main = `<section class="sec sec--tight"><div class="wrap">
+<p class="shead__lede guide-intro rv">The basics of legal adult-use cannabis in New York, in Victory’s own words. Laws change: the state’s <a href="https://cannabis.ny.gov/" target="_blank" rel="noopener">Office of Cannabis Management</a> is the source of truth.</p>
+<ol class="rules">${rules.map(([h, s, q, from, href], i) => `<li class="rule rv"><span class="rule__n" aria-hidden="true">${pad(i + 1)}</span><div><h2 class="rule__h">${h}</h2><p class="rule__s">${s}</p>${quote(q, from, href)}</div></li>`).join('')}</ol>
+<div class="help glass rv"><h2 class="shead__t">Need help?</h2><p>Accidental ingestion or overconsumption: call <a href="tel:18002221222">1-800-222-1222</a> or <a href="tel:911">9-1-1</a>. For 24/7 support, call <a href="tel:18778467369">1-877-8-HOPENY</a>, text HOPENY (467369), or visit <a href="https://oasas.ny.gov/hopeline" target="_blank" rel="noopener">oasas.ny.gov/hopeline</a>.</p>
+<div class="ctas">${btn('https://cannabis.ny.gov/', 'NY Office of Cannabis Management', { ext: true })}${btn(L('first-visit/'), 'Plan your first visit', { v: 'ghost' })}</div></div></div></section>`;
+  simplePage('ny-cannabis-rules/', { k: 'New York rules', h1: 'New York cannabis rules', line: 'Six things to know before you buy.', img: 'wetcourt', trail: [['Education', 'education/'], ['NY cannabis rules']], main, title: 'New York Cannabis Rules | Bronx Guide | Victory Dispensary', desc: 'Adult-use cannabis in New York: age, possession limits, where you can consume, delivery, packaging and storage, as explained by Victory Dispensary in the Bronx.' });
 }
 
-// LEGAL
-for (const f of ['privacy-policy.html', 'terms-of-service.html']) {
-  const src = S(f); const m = M(f); const slug = f.replace('.html', '');
-  page({
-    path: slug + '/', title: m.title, description: m.description, bodyClass: 'is-legal',
-    main: () => `<section class="legalhead wrap"><p class="eyebrow">${vmark('vmark--xs')} Legal</p><h1 class="h1">${esc(src.h1.charAt(0) + src.h1.slice(1).toLowerCase())}</h1></section>${article(src)}`,
-  });
+function firstVisit() {
+  at('first-visit/');
+  const steps = [
+    ['Bring your ID', 'You must be 21 or older.', `“Customers should bring valid government-issued identification when visiting an adult-use cannabis retailer or attending an event where age verification is required.”`, ['Events', 'events/']],
+    ['Look at the menu first', `Browse ${PRODUCTS.length} products by category, type or brand, or order ahead on the live menu.`, '', null, btn(L('shop/'), 'Browse the menu', { v: 'ghost' }) + btn(F.shop, 'Order ahead', { ext: true })],
+    ['Come by the store', `${F.addr}. Open 7 days, 10 AM to 11 PM.`, '“Parking conditions can depend on the time of day, local traffic, and surrounding street availability. If parking is important to your visit, check the current location information before arriving.”', ['About us', 'about-us/'], btn(F.dir, 'Get directions', { ext: true, icon: 'pin' })],
+    ['Ask the team', 'Not sure about a format or a dose? Ask before you buy.', '', null, btn('tel:' + F.phone, 'Call ' + F.phoneDisplay, { v: 'ghost', icon: 'phone' })],
+    ['Start low, go slow', 'Read the label, follow the serving size, and wait before taking more, especially with edibles and beverages.', '“Never drive or operate machinery while impaired. Keep cannabis products away from children and pets.”', ['About us', 'about-us/'], btn(L('ny-cannabis-rules/'), 'NY cannabis rules', { v: 'ghost' })],
+  ];
+  const main = `<section class="sec sec--tight"><div class="wrap"><ol class="steps">${steps.map(([h, s, q, src, ctas], i) => `<li class="step rv"><span class="step__n" aria-hidden="true">${pad(i + 1)}</span><div class="step__body"><h2 class="rule__h">${h}</h2><p class="rule__s">${s}</p>${q ? quote(q, src[0], src[1]) : ''}${ctas ? `<div class="ctas">${ctas}</div>` : ''}</div></li>`).join('')}</ol></div></section>${storeBlock(0, { k: 'Find us' })}`;
+  simplePage('first-visit/', { k: 'First visit', h1: 'Your first visit', line: 'The game plan, in five steps.', img: 'crew', trail: [['Education', 'education/'], ['Your first visit']], main, title: 'Your First Visit | Victory Dispensary Bronx NY', desc: 'First time at a Bronx dispensary? What to bring, how to order ahead, and how to visit Victory Dispensary at 3655 E Tremont Ave.' });
 }
 
-// ---------- NEW PAGES (original, Victory-specific) ----------
-const plain = (title, desc) => ({ title: `${title} | Victory Dispensary Bronx NY`, description: desc });
-
-// VISIT
-page({
-  path: 'visit/', ...plain('Visit Victory Dispensary | 3655 E Tremont Ave, Throgs Neck, Bronx', 'Hours, directions and what to bring when you visit Victory Dispensary at 3655 E Tremont Ave in Throgs Neck, the Bronx. Open 7 days, 10 AM to 11 PM.'),
-  main: () => `${hero({ eyebrow: 'Visit', h1: 'Home field.<br><span class="gold">3655 E Tremont.</span>', lede: 'In Throgs Neck, East Bronx. Open seven days a week, 10 AM to 11 PM, for adults 21+.', photo: 'ph-nightout.jpg', ctas: [btn('Get directions', DIRECTIONS, 'gold', I.pin, true), btn(`Call ${F.phoneDisplay}`, 'tel:' + F.phone, 'ghost', I.phone), btn('Order ahead', L('shop/'), 'ghost', I.bag)] })}
-  <section class="wrap hours" data-reveal>
-    <p class="eyebrow">${vmark('vmark--xs')} Opening hours</p>
-    <div class="hours__board">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d, i) => `<div class="hours__row" data-day="${(i + 1) % 7}"><span>${d}</span><b>10:00 AM – 11:00 PM</b></div>`).join('')}</div>
-  </section>
-  <section class="wrap prep">
-    ${[[I.id, 'Bring a valid ID', 'Every customer must be 21+ with a valid, government-issued photo ID. No ID, no sale, every time.'], [I.bag, 'Skip the wait', 'Build your cart on the live menu before you leave and pick it up at the counter.'], [I.car, 'Coming by car', 'Driving in from Westchester, City Island or across the East Bronx? Tap Directions for the fastest route to East Tremont Ave.'], [I.phone, 'Questions first?', `Call the team at ${F.phoneDisplay} or email ${F.email}.`]].map(([ic, t, d], i) => `<div class="prep__c" data-reveal style="--d:${i * 70}ms"><span class="prep__ic">${ic}</span><h2 class="h3">${t}</h2><p>${d}</p></div>`).join('')}
-  </section>
-  ${visitBlock()}
-  <section class="wrap hoods" data-reveal><p class="eyebrow">${vmark('vmark--xs')} Serving the Bronx</p><h2 class="h2">Neighbors from all over.</h2><p>Customers come from areas including ${['Belmont', 'Castle Hill', 'Concourse', 'Fordham', 'Highbridge', 'Hunts Point', 'Kingsbridge', 'Melrose', 'Morrisania', 'Mott Haven', 'Parkchester', 'Pelham Parkway', 'Riverdale', 'Soundview', 'South Bronx', 'Throgs Neck', 'Tremont'].map((n) => `<span class="pill">${n}</span>`).join(' ')}</p></section>`,
-});
-
-// PICKUP & DELIVERY
-page({
-  path: 'pickup-delivery/', ...plain('Cannabis Pickup & Delivery Bronx', 'Order cannabis online and pick it up at Victory Dispensary in the Bronx. How ordering ahead works, what to bring, and delivery availability.'),
-  main: () => `${hero({ eyebrow: 'Order online, pickup with ease', h1: 'Menu to cart<br>in under a minute.', lede: 'Reserve online, walk in, show your ID, done. Here’s the play.', photo: 'ph-crew.jpg', ctas: [btn('Start your order', SHOP + '/', 'gold', I.bag, true), btn('Browse by category', L('shop/'), 'ghost', I.arrow)] })}
-  <section class="wrap playbook">
-    ${[['Pick', 'Browse the menu by category, brand or search. Tap a product to open it on our live menu.'], ['Cart', 'Choose your size, add it to your cart and check out for in-store pickup.'], ['Show up', 'Come to 3655 E Tremont Ave any day, 10 AM – 11 PM, with a valid 21+ photo ID.'], ['Win', 'Grab your order at the counter and earn League points on every dollar.']].map(([t, d], i) => `<div class="play" data-reveal style="--d:${i * 90}ms"><span class="play__n">${i + 1}</span><h2 class="h3">${t}</h2><p>${d}</p></div>`).join('')}
-  </section>
-  <section class="wrap note2 glass" data-reveal>
-    <p class="eyebrow">${vmark('vmark--xs')} Cannabis delivery Bronx</p>
-    <h2 class="h2">Delivery: ask us first.</h2>
-    <p>Delivery availability, service areas, minimum orders, timing, and eligibility can vary. Customers should confirm whether delivery is currently offered by Victory before placing an order. Call <a href="tel:${F.phone}">${F.phoneDisplay}</a> and the team will tell you what’s running today.</p>
-  </section>`,
-});
-
-// LOYALTY
-page({
-  path: 'loyalty/', ...plain('Victory League Rewards Program | Cannabis Loyalty Program Bronx', 'Join the Victory Dispensary rewards program: 1 point per $1 spent, 100 points for a $10 reward, and double points on member appreciation days.'),
-  main: () => `${hero({ eyebrow: 'Join our rewards program', h1: 'The Victory<br>League.', lede: 'Earn points on every purchase, unlock perks. Every visit puts points on the board.', photo: 'ph-dribble.jpg', ctas: [btn('Create account', SHOP + '/signup', 'gold', I.ext, true), btn('Sign in', SHOP + '/signin', 'ghost', I.ext, true)] })}
-  <section class="league league--page"><div class="wrap league__in">
-    <div class="league__copy" data-reveal><p class="eyebrow">${vmark('vmark--xs')} How scoring works</p><h2 class="h2">Simple stats. Real rewards.</h2><p>Already shopping with us? Sign in to check your balance, view history, and redeem rewards.</p></div>
-    <div class="steps3"><div class="step step--1" data-reveal><b>1 pt</b><span>per $1 spent</span><small>on all purchases</small></div><div class="step step--2" data-reveal style="--d:120ms"><b>100 pts</b><span>= $10 reward</span><small>redeem anytime</small></div><div class="step step--3" data-reveal style="--d:240ms"><b>2× pts</b><span>member appreciation days</span><small>exclusive dates</small></div></div>
-  </div></section>
-  <section class="wrap calc glass" data-reveal data-calc>
-    <p class="eyebrow">${vmark('vmark--xs')} Points calculator</p>
-    <h2 class="h2">What’s your monthly game?</h2>
-    <label class="calc__l" for="calc-r">I spend about <b data-calc-v>$100</b> a month</label>
-    <input id="calc-r" type="range" min="20" max="600" step="10" value="100" data-calc-r>
-    <div class="calc__out"><div><b data-calc-pts>100</b><small>points / month</small></div><div><b data-calc-yr>$120</b><small>in rewards / year</small></div></div>
-    <p class="calc__fine">Estimate at 1 pt per $1 and $10 per 100 pts, before double-point days. Program terms are set by Victory Dispensary and may change.</p>
-  </section>
-  <section class="faq wrap">${faqList([['How do I join?', `<p>Create an account on our <a href="${SHOP}/signup" target="_blank" rel="noopener">online menu</a>, or ask at the counter.</p>`], ['How do I check my points?', `<p>Sign in on the <a href="${SHOP}/signin" target="_blank" rel="noopener">online menu</a> to check your balance, view history, and redeem rewards.</p>`], ['When are double-point days?', '<p>Member appreciation days are exclusive dates. Follow us on Instagram and watch the in-store board for the next one.</p>']])}</section>`,
-});
-
-// FAQ
-page({
-  path: 'faq/', ...plain('Cannabis FAQ Bronx | Victory Dispensary Questions', 'Answers about Victory Dispensary in the Bronx: location, hours, ID requirements, online ordering, pickup, delivery, rewards and New York cannabis rules.'),
-  ld: [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: HOME_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '') } })) }],
-  main: () => `${hero({ eyebrow: 'FAQ', h1: 'Questions?<br>We’ve got answers.', lede: 'The basics on visiting, ordering and staying legal.', photo: 'ph-friends.jpg', ctas: [btn(`Call ${F.phoneDisplay}`, 'tel:' + F.phone, 'gold', I.phone)] })}
-  <section class="faq wrap">
-    <h2 class="h3 faq__grp">The store</h2>${faqList([...HOME_FAQ.slice(0, 2), ['What are your hours?', '<p>Monday – Sunday: 10:00 AM – 11:00 PM, 7 days a week.</p>'], ['How do I contact Victory?', `<p>Call <a href="tel:${F.phone}">${F.phoneDisplay}</a> or email <a href="mailto:${F.email}">${F.email}</a>.</p>`]])}
-    <h2 class="h3 faq__grp">Ordering</h2>${faqList(HOME_FAQ.slice(3))}
-    <h2 class="h3 faq__grp">Rules & rewards</h2>${faqList([HOME_FAQ[2], ['Do I need ID?', '<p>Yes. Consumers should carry appropriate identification and comply with current New York requirements when visiting a dispensary. Your age will be verified at checkout.</p>'], ['Is there a loyalty program?', `<p>Yes: 1 pt per $1 spent, 100 pts for a $10 reward, and 2× points on member appreciation days. <a href="{{L:loyalty/}}">See the Victory League</a>.</p>`], ['Where can I learn about New York cannabis law?', `<p>Start with our <a href="{{L:ny-cannabis-rules/}}">New York cannabis rules guide</a>, and always confirm current rules with the New York Office of Cannabis Management.</p>`]])}
-  </section>`,
-});
-
-// NY RULES
-{
-  const ed = S('education.html');
-  const lawSec = ed.sections.find((s) => /Adult Use Cannabis Bronx: Understanding Legal/.test(s.h2));
-  page({
-    path: 'ny-cannabis-rules/', ...plain('New York Cannabis Rules | Bronx Legal Weed Guide', 'A plain-language guide to New York adult-use cannabis rules for Bronx shoppers: age and ID, possession limits, where you can consume, driving, and buying legal.'),
-    main: () => `${hero({ eyebrow: 'New York cannabis rules', h1: 'The Bronx<br>playbook.', lede: 'Know the rules before game time. A quick read on New York’s adult-use cannabis law.', photo: 'ph-dribble.jpg', ctas: [btn('Shop legal', L('shop/'), 'gold', I.bag)] })}
-    <section class="wrap rules">
-      ${[['21+', 'Age & ID', 'Adult-use cannabis is for adults 21 and older. Bring a valid, government-issued photo ID every visit.'], ['3 oz', 'Possession', 'Adults 21+ may possess up to 3 ounces of cannabis and up to 24 grams of concentrated cannabis in public.'], ['Public', 'Where to consume', 'Generally, you may consume where smoking tobacco is allowed. Not in vehicles, on school grounds, or where local rules prohibit it.'], ['0', 'Driving', 'It is illegal to drive a motor vehicle while under the influence of cannabis. Plan your ride home.'], ['NY', 'Stay in state', 'Cannabis purchased in New York should stay in New York. Carrying it across state lines is not allowed.'], ['OCM', 'Buy legal', 'Licensed dispensaries display the state’s Dispensary Verification sticker. Victory holds license no. ' + F.license + '.']].map(([n, t, d], i) => `<div class="rule" data-reveal style="--d:${i * 60}ms"><span class="rule__n">${n}</span><h2 class="h3">${t}</h2><p>${d}</p></div>`).join('')}
-    </section>
-    <p class="wrap rules__src">Laws and regulations can change. Always verify current rules with the <a href="https://cannabis.ny.gov/" target="_blank" rel="noopener">New York Office of Cannabis Management</a>.</p>
-    ${lawSec ? `<section class="wrap catcopy prose" data-reveal><h2>${lawSec.h2}</h2>${lawSec.html.replace(/<h3>/g, '<h3>')}</section>` : ''}`,
-  });
+function faqPage() {
+  at('faq/');
+  const src = [['about-us.html', 'Visiting Victory', 'About us', 'about-us/'], ['daily-deals.html', 'Deals and shopping', 'Our deals', 'daily-deals/'], ['events.html', 'Events', 'Events', 'events/'], ['education.html', 'New York cannabis basics', 'Education', 'education/'], ['index.html', 'About Victory', 'Home', '']];
+  const groups = src.map(([f, t, from, href]) => {
+    const s = body(f).sections.find((x) => /FAQ|Frequently/i.test(x.h2));
+    const qa = s ? s.html.split(/<h3>/).slice(1).map((chunk) => { const [q, ...rest] = chunk.split('</h3>'); return { q: q.replace(/<[^>]+>/g, '').trim(), a: rest.join('</h3>').trim() }; }) : [];
+    return { t, from, href, qa };
+  }).filter((g) => g.qa.length);
+  const total = groups.reduce((n, g) => n + g.qa.length, 0);
+  const main = `<section class="sec sec--tight"><div class="wrap faq">
+<div class="faq__side rv"><p class="shead__lede">${total} answers, collected from across Victory’s site.</p><label class="field field--q">${ic('search')}<span class="sr">Search questions</span><input type="search" placeholder="Search questions" data-list-q autocomplete="off"></label>
+<nav class="faq__nav" aria-label="FAQ topics">${groups.map((g) => `<a href="#${slugify(g.t)}">${g.t} <small>${g.qa.length}</small></a>`).join('')}</nav></div>
+<div class="faq__main">${groups.map((g) => `<div class="faq__grp" id="${slugify(g.t)}" data-list-grp><h2 class="sgrp__h">${g.t}</h2>${g.qa.map((x) => `<details class="acc__item" data-name="${esc(`${x.q} ${x.a.replace(/<[^>]+>/g, ' ')}`.toLowerCase().replace(/\s+/g, ' '))}"><summary><h3 class="acc__h">${esc(x.q)}</h3>${ic('chev', 'acc__chev')}</summary><div class="prose acc__body">${fill(x.a)}</div></details>`).join('')}<p class="faq__src">From Victory’s <a href="${L(g.href)}">${g.from}</a> page.</p></div>`).join('')}
+<p class="empty" data-list-empty hidden>No question matches. Try another word, or <a href="${L('contact/')}">ask the team</a>.</p></div></div></section>`;
+  simplePage('faq/', { k: 'FAQ', h1: 'Frequently asked questions', line: 'Straight answers before you visit.', img: 'floodlights', trail: [['Education', 'education/'], ['FAQ']], main, title: 'FAQ | Victory Dispensary Bronx NY', desc: `${total} answers about Victory Dispensary in the Bronx: visiting, deals, events and New York cannabis basics.` });
 }
 
-// STRAIN GUIDE
-{
-  const ed = S('education.html');
-  const sec = ed.sections.find((s) => /Indica, Sativa, Hybrid/.test(s.h2));
-  const flowers = group(LIVE.filter((p) => p.cat === 'flower'));
-  page({
-    path: 'strain-guide/', ...plain('Strain Guide | Indica, Sativa & Hybrid Flower Bronx', 'Victory Dispensary’s strain guide: indica, sativa and hybrid explained, why terpenes matter, and the flower strains on our Bronx menu right now.'),
-    main: () => `${hero({ eyebrow: 'Strain guide', h1: 'Know your<br>strains.', lede: 'Indica, sativa, hybrid, and the terpenes that actually shape aroma and flavor.', photo: 'ph-court.jpg', ctas: [btn('Shop flower', L('shop/flower/'), 'gold', I.bag), btn('Terpene guide', L('terpene-profile/'), 'ghost', I.arrow)] })}
-    <section class="wrap rules rules--3">
-      ${[['I', 'Indica', 'Traditionally associated with a heavier, body-forward experience. Often chosen for evenings.'], ['S', 'Sativa', 'Traditionally associated with a brighter, more head-forward experience. Often chosen for daytime.'], ['H', 'Hybrid', 'A cross of both lineages. Most modern flower is a hybrid of some kind.']].map(([n, t, d], i) => `<div class="rule" data-reveal style="--d:${i * 80}ms"><span class="rule__n">${n}</span><h2 class="h3">${t}</h2><p>${d}</p></div>`).join('')}
-    </section>
-    <p class="wrap rules__src">Labels like indica and sativa are a starting point, not a guarantee. Cannabinoid content and terpene profile tell you more. Effects vary from person to person.</p>
-    ${sec ? `<section class="wrap catcopy prose" data-reveal><h2>${sec.h2}</h2>${sec.html}</section>` : ''}
-    <section class="wrap strains"><header class="sec-head" data-reveal><p class="eyebrow">${vmark('vmark--xs')} On the menu now</p><h2 class="h2">Strains on the board.</h2></header>
-      <div class="strains__list">${flowers.map((g) => `<a href="${g.url}" target="_blank" rel="noopener" class="strain"><b>${esc(g.name)}</b><span>${esc(g.brand)} · ${esc(g.variants.map((v) => v.size).join(' / '))}</span>${I.ext}</a>`).join('')}</div>
-    </section>`,
-  });
+function visitPage() {
+  at('visit/');
+  const main = `${storeBlock(0, { k: 'Home field' })}
+<section class="sec"><div class="wrap split">
+<div class="rv">${kick('Getting here')}<h2 class="shead__t">Coming from around the Bronx.</h2><p class="shead__lede">Victory sits on East Tremont Avenue in Throgs Neck. Pick your starting point for directions.</p>
+<ul class="arealinks">${AREAS.map((a) => `<li><a href="${L(`areas/${a.slug}/`)}">${a.name}${ic('right')}</a></li>`).join('')}<li><a href="${L('areas/')}">All areas${ic('right')}</a></li></ul></div>
+<div class="rv">${kick('Before you go')}<ul class="checks"><li>${ic('id')}<span><b>Bring a valid ID.</b> Victory serves adults 21+.</span></li><li>${ic('bag')}<span><b>Order ahead.</b> Add products to your cart on the <a href="${F.shop}" target="_blank" rel="noopener">live menu</a> and pick up in store.</span></li><li>${ic('pin')}<span><b>Parking.</b> “Parking conditions can depend on the time of day, local traffic, and surrounding street availability. If parking is important to your visit, check the current location information before arriving.”</span></li></ul></div>
+</div></section>`;
+  simplePage('visit/', { k: 'Visit', h1: 'Visit Victory', line: `${F.addr} · open 7 days, 10 AM to 11 PM.`, img: 'wetcourt', trail: [['Visit']], main, title: 'Visit Victory Dispensary | 3655 E Tremont Ave, Bronx NY', desc: 'Hours, directions and map for Victory Dispensary, 3655 E Tremont Ave, Bronx, NY 10465. Open 7 days, 10 AM to 11 PM.', jsonld: STORE_LD() });
 }
 
-// PRODUCT GUIDE
-{
-  const src = S('index.html');
-  const sec = src.sections.find((s) => /Explore the Bronx Cannabis Menu/.test(s.h2));
-  page({
-    path: 'product-guide/', ...plain('Cannabis Product Guide | Flower, Vapes, Edibles & More', 'How every cannabis format works, from flower and pre-rolls to vapes, edibles, concentrates, tinctures, beverages and CBD, with links to shop each on the Victory menu.'),
-    main: () => `${hero({ eyebrow: 'Product guide', h1: 'Every format,<br>explained.', lede: 'Pick the right play for you. Then tap through to what’s on the shelf.', photo: 'ph-crew.jpg', ctas: [btn('Shop the menu', L('shop/'), 'gold', I.bag)] })}
-    <section class="wrap pguide">
-      ${CATS.filter((c) => c.slug !== 'merch').map((c, i) => `<a class="pg" href="${L('shop/' + c.slug + '/')}" data-reveal style="--d:${i * 40}ms">${(() => { const src = c.img ? img(c.img) : c.slug === 'beverages' ? img('p-vanillacola.jpg') : (() => { const m = productsFor(c).map((p) => MEDIA[p.url]).find((m) => m && m.file); return m ? P + 'assets/prod/' + m.file : ''; })(); return src ? `<span class="tile__medal"><img src="${src}" alt="" loading="lazy" width="300" height="300"></span>` : `<span class="tile__medal tile__medal--v">${I.v}</span>`; })()}<span><b>${c.label}</b><small>${c.blurb}</small></span>${I.arrow}</a>`).join('')}
-    </section>
-    ${sec ? `<section class="wrap catcopy prose" data-reveal><h2>${sec.h2}</h2>${sec.html}</section>` : ''}`,
-  });
+function pickupPage() {
+  at('pickup-delivery/');
+  const sec = body('about-us.html').sections.find((s) => s.h2 === 'Online Ordering, Pickup and Delivery Information');
+  const main = `<section class="sec sec--tight"><div class="wrap">
+<ol class="steps steps--row">${[['Pick', `Browse the menu here or on the live menu.`], ['Add to cart', 'Every product page links to the same item on the live menu.'], ['Check out', 'Follow the instructions shown on the live menu.'], ['Pick up', `Bring a valid ID to ${F.street}.`]].map(([h, s], i) => `<li class="step rv"><span class="step__n" aria-hidden="true">${pad(i + 1)}</span><div class="step__body"><h2 class="rule__h">${h}</h2><p class="rule__s">${s}</p></div></li>`).join('')}</ol>
+<p class="center-cta">${btn(F.shop, 'Order pickup on the live menu', { ext: true })}${btn(L('shop/'), 'Browse the menu', { v: 'ghost' })}</p>
+<div class="split split--top">
+<div class="glass help rv"><h2 class="shead__t">Delivery</h2><p>Victory’s site does not list a delivery service today. Call <a href="tel:${F.phone}">${F.phoneDisplay}</a> to ask about current options.</p></div>
+<div class="rv">${kick('From Victory’s About page')}<h2 class="shead__t">${esc(sec.h2)}</h2><div class="prose">${fill(sec.html)}</div></div></div></div></section>`;
+  simplePage('pickup-delivery/', { k: 'Pickup and delivery', h1: 'Pickup and delivery', line: 'Order on the live menu, pick up on East Tremont.', img: 'nightout', trail: [['Pickup and delivery']], main, title: 'Cannabis Pickup in the Bronx | Victory Dispensary', desc: 'How to order cannabis online for pickup at Victory Dispensary, 3655 E Tremont Ave, Bronx, NY, and what to bring.' });
 }
 
-// BRANDS
-{
-  const brands = [...fs.readFileSync(ROOT + 'audit/shop/brand_sitemap.xml.html', 'utf8').matchAll(/<loc>[^<]*\/brand\/([^<]+)<\/loc>/g)].map((m) => m[1]);
-  const name = (s) => s.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  const cnt = (s) => group(LIVE.filter((p) => p.brand.toLowerCase() === name(s).toLowerCase())).length;
-  page({
-    path: 'brands/', ...plain('Cannabis Brands Bronx | Brands We Carry', 'The New York cannabis brands on the Victory Dispensary menu in the Bronx. Tap a brand to shop its products.'),
-    main: () => `${hero({ eyebrow: 'Premium cannabis brands', h1: 'The roster.', lede: `${brands.length} brands on the Victory menu. Tap one to shop everything they make that’s on our shelves.`, photo: 'ph-crew.jpg', ctas: [btn('Shop the menu', L('shop/'), 'gold', I.bag)] })}
-    <section class="wrap roster">${brands.sort().map((b, i) => `<a class="roster__b" href="${SHOP}/brand/${b}" target="_blank" rel="noopener" data-reveal style="--d:${(i % 12) * 30}ms"><span class="roster__n">${String(i + 1).padStart(2, '0')}</span><b>${name(b)}</b>${cnt(b) ? `<small>${cnt(b)} products</small>` : '<small>Shop brand</small>'}${I.ext}</a>`).join('')}</section>`,
-  });
+function rewardsPage() {
+  at('rewards/');
+  const main = `${rewardsBand()}
+<section class="sec"><div class="wrap split">
+<div class="rv">${kick('Points math')}<h2 class="shead__t">See what your spend earns.</h2><p class="shead__lede">An estimate from the published terms: 1 pt per $1, 100 pts for a $10 reward, 2x pts on member appreciation days. Your real balance lives in your menu account.</p></div>
+<div class="calc glass rv" data-calc><label class="calc__lbl" for="calc-spend">Spend <output data-calc-spend-out>$50</output></label><input id="calc-spend" type="range" min="10" max="500" step="5" value="50" data-calc-spend>
+<label class="calc__chk"><input type="checkbox" data-calc-double> Member appreciation day (2x pts)</label>
+<dl class="calc__out"><div><dt>Points earned</dt><dd data-calc-pts>50</dd></div><div><dt>Rewards unlocked</dt><dd data-calc-rw>$0</dd></div></dl>
+<p class="calc__note">Rewards unlock at every 100 pts. Program details and dates are set by Victory.</p></div></div></section>`;
+  simplePage('rewards/', { k: 'Rewards', h1: 'Rewards at Victory', line: 'Earn points on every purchase, unlock perks.', img: 'nightout', trail: [['Rewards']], main, title: 'Rewards Program | Victory Dispensary Bronx NY', desc: 'Victory Dispensary rewards: 1 pt per $1 spent on all purchases, 100 pts for a $10 reward, 2x pts on member appreciation days. Sign in to check your balance.' });
 }
 
-// 404
-page({ path: '404/', title: 'Page not found | Victory Dispensary', description: 'That page is out of bounds.', main: () => `${hero({ eyebrow: '404', h1: 'Out of bounds.', lede: 'That page isn’t on the field. Head back to the menu.', photo: 'ph-floodlights.jpg', ctas: [btn('Home', L(''), 'gold', I.arrow), btn('Shop the menu', L('shop/'), 'ghost', I.bag)] })}` });
-fs.copyFileSync(DIST + '404/index.html', DIST + '404.html');
-// 404.html is served from any depth on Pages: make its links absolute to the repo base at runtime
-fs.writeFileSync(DIST + '404.html', fs.readFileSync(DIST + '404.html', 'utf8').replace('<head>', '<head>\n<base href="/victorydispensaryny-com/">').replace(/(href|src)="\.\.\//g, '$1="'));
+function communityPage() {
+  at('community/');
+  const s1 = body('index.html').sections.find((s) => s.h2 === 'Victory Cannabis Dispensary and the Bronx Community');
+  const s2 = body('about-us.html').sections.find((s) => s.h2 === 'Victory Weed Dispensary and the Local Cannabis Community');
+  const main = `<section class="sec sec--tight"><div class="wrap">
+<ul class="roster"><li class="roster__item rv"><small>Owners</small><b>${F.owners.join(' & ')}</b></li><li class="roster__item rv"><small>Community Board</small><b>Bronx CB10</b><span>${F.cb10}.</span></li><li class="roster__item rv"><small>License</small><b>${F.license}</b><span>Conditional Adult-Use Retail Dispensary (${F.program})</span></li></ul></div></section>
+<section class="sec"><div class="wrap split split--top">
+<div class="prose rv">${kick('From the home page')}<h2>${esc(s1.h2)}</h2>${fill(s1.html)}</div>
+<div class="prose rv">${kick('From the About page')}<h2>${esc(s2.h2)}</h2>${fill(s2.html)}</div></div>
+<p class="center-cta">${btn(L('events/'), 'See events')}${btn(L('partner-with-us/'), 'Partner with Victory', { v: 'ghost' })}</p></div></section>`;
+  simplePage('community/', { k: 'Community', h1: 'Community', line: 'Bronx owned. Bronx proud.', img: 'friends', trail: [['Community']], main, title: 'Community | Victory Dispensary Bronx NY', desc: `Victory Dispensary in the Bronx: owned by ${F.owners.join(' and ')}, presented to Bronx Community Board 10 as a source of local jobs.` });
+}
 
-// ---------- assets ----------
-fs.mkdirSync(DIST + 'assets/img', { recursive: true });
-for (const f of fs.readdirSync(ROOT + 'src/assets/img')) if (!/subway|laurel/.test(f) && !fs.statSync(ROOT + 'src/assets/img/' + f).isDirectory()) fs.copyFileSync(ROOT + 'src/assets/img/' + f, DIST + 'assets/img/' + f);
-if (0) fs.writeFileSync(DIST + 'assets/img/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#000"/><path fill="#fc0" d="M8 12h14l10 26 10-26h14L38 54H26z"/></svg>`);
-fs.mkdirSync(DIST + 'assets/video', { recursive: true });
-for (const f of ['hero.mp4', 'hero-m.mp4']) fs.copyFileSync(ROOT + 'src/assets/video/' + f, DIST + 'assets/video/' + f);
-if (fs.existsSync(ROOT + 'src/assets/prod')) { fs.mkdirSync(DIST + 'assets/prod', { recursive: true }); for (const f of fs.readdirSync(ROOT + 'src/assets/prod')) fs.copyFileSync(ROOT + 'src/assets/prod/' + f, DIST + 'assets/prod/' + f); }
-fs.copyFileSync(ROOT + 'src/styles/site.css', DIST + 'assets/site.css');
-fs.copyFileSync(ROOT + 'src/js/site.js', DIST + 'assets/site.js');
-fs.writeFileSync(DIST + 'robots.txt', 'User-agent: *\nDisallow: /\n');
-fs.writeFileSync(DIST + '.nojekyll', '');
-console.log('built', PAGES.length, 'pages');
+function partnerPage() {
+  at('partner-with-us/');
+  const mail = (s) => `mailto:${F.email}?subject=${encodeURIComponent(s)}`;
+  const cards = [['Brands and distributors', 'Licensed New York brands and distributors: tell the team about your products and your license.', 'Brand partnership: Victory Dispensary'], ['Events and activations', 'Pop-ups, education sessions and brand days for adults 21+.', 'Event idea: Victory Dispensary'], ['Community groups', 'Bronx organizations looking to work with a local, licensed dispensary.', 'Community partnership: Victory Dispensary']];
+  const main = `<section class="sec sec--tight"><div class="wrap"><ul class="pcards">${cards.map(([t, s, sub]) => `<li class="pcard glass rv"><h2 class="rule__h">${t}</h2><p class="rule__s">${s}</p>${btn(mail(sub), 'Email the team', { v: 'ghost', icon: 'mail' })}</li>`).join('')}</ul>
+<p class="center-cta">${btn('tel:' + F.phone, 'Call ' + F.phoneDisplay, { icon: 'phone' })}${btn(L('contact/'), 'Contact form', { v: 'ghost' })}</p></div></section>`;
+  simplePage('partner-with-us/', { k: 'Partner with us', h1: 'Partner with Victory', line: `${BRANDS.filter((b) => b.slug !== 'other').length} brands are on the menu today. Yours could be next.`, img: 'dribble', trail: [['Partner with us']], main, title: 'Partner With Us | Brands & Events | Victory Dispensary Bronx', desc: 'Licensed brands, distributors, event partners and Bronx community groups: reach the Victory Dispensary team.' });
+}
+
+function contactPage() {
+  at('contact/');
+  const main = `<section class="sec sec--tight"><div class="wrap split split--top">
+<div class="rv"><ul class="checks"><li>${ic('phone')}<span><b>Call</b> <a href="tel:${F.phone}">${F.phoneDisplay}</a></span></li><li>${ic('mail')}<span><b>Email</b> <a href="mailto:${F.email}">${F.email}</a></span></li><li>${ic('ig')}<span><b>Instagram</b> <a href="${F.ig}" target="_blank" rel="noopener">${F.igHandle}</a></span></li><li>${ic('pin')}<span><b>Visit</b> ${F.addr}</span></li><li>${ic('clock')}<span><b>Hours</b> ${F.hoursCaptured}</span></li></ul></div>
+<form class="form glass rv" action="mailto:${F.email}" method="post" enctype="text/plain" data-mailto="${F.email}">
+<p class="form__note">This form opens your email app with the message ready to send to ${F.email}.</p>
+<label><span>Name</span><input name="name" autocomplete="name" required></label>
+<label><span>Topic</span><select name="topic"><option>Question about the menu</option><option>Rewards</option><option>Events</option><option>Brand or partnership</option><option>Something else</option></select></label>
+<label><span>Message</span><textarea name="message" rows="5" required></textarea></label>
+<button class="btn btn--primary" type="submit"><span>Write the email</span>${ic('mail')}</button></form></div></section>`;
+  simplePage('contact/', { k: 'Contact', h1: 'Contact Victory', line: 'Questions, orders, partnerships: reach the team.', img: 'crew', trail: [['Contact']], main, title: 'Contact | Victory Dispensary Bronx NY', desc: `Contact Victory Dispensary: call ${F.phoneDisplay}, email ${F.email}, or visit 3655 E Tremont Ave, Bronx, NY 10465.` });
+}
+
+function areaPages() {
+  at('areas/');
+  const hub = `<section class="sec sec--tight"><div class="wrap">
+<ul class="areas">${AREAS.map((a) => `<li class="rv"><a class="areacard" href="${L(`areas/${a.slug}/`)}" data-tilt><b>${a.name}</b><small>${a.home ? 'Victory’s home neighborhood' : a.drive ? 'Visitors coming by car' : 'Bronx neighborhood'}</small>${ic('arrow')}</a></li>`).join('')}<li class="rv"><a class="areacard areacard--cta" href="${L('visit/')}" data-tilt><b>Visit the store</b><small>Hours, map and directions</small>${ic('arrow')}</a></li></ul>
+<div class="hoods glass rv">${kick('From Victory’s About page')}<h2 class="shead__t">Bronx Neighborhoods We Are Conveniently Located Near</h2><p class="hoods__list">${SOURCE_HOODS.map((h) => `<span>${h}</span>`).join('')}</p></div></div></section>`;
+  simplePage('areas/', { k: 'Areas we serve', h1: 'Areas we serve', line: 'One store on East Tremont, open to the whole borough and beyond.', img: 'dribble', trail: [['Areas we serve']], main: hub, title: 'Areas We Serve | Bronx Dispensary Near You | Victory', desc: 'Victory Dispensary at 3655 E Tremont Ave serves Throgs Neck, Castle Hill, Parkchester, Soundview, Pelham Parkway, City Island and Westchester visitors.' });
+  for (const a of AREAS) {
+    at(`areas/${a.slug}/`);
+    const dirs = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a.origin)}&destination=${encodeURIComponent('Victory Dispensary, 3655 E Tremont Ave, Bronx, NY 10465')}`;
+    const lede = a.home ? `Victory is right here in Throgs Neck, at ${F.street}.` : `Coming from ${a.name}? Victory is at ${F.street} in Throgs Neck, open 7 days from 10 AM to 11 PM.`;
+    const main = `<section class="sec sec--tight"><div class="wrap split split--top">
+<div class="rv"><p class="shead__lede">${lede}</p><div class="ctas">${btn(dirs, a.home ? 'Directions' : `Directions from ${a.name}`, { ext: true, icon: 'pin' })}${btn(F.shop, 'Order pickup', { v: 'ghost', ext: true })}</div>
+<ul class="checks"><li>${ic('id')}<span><b>Bring a valid ID.</b> Adults 21+ only.</span></li><li>${ic('bag')}<span><b>Order ahead</b> on the live menu, then pick up in store.</span></li><li>${ic('pin')}<span><b>${a.drive ? 'Driving in?' : 'Parking'}</b> “Parking conditions can depend on the time of day, local traffic, and surrounding street availability. If parking is important to your visit, check the current location information before arriving.”</span></li></ul></div>
+<div class="store__map rv">${mapFrame()}</div></div></section>
+<section class="sec"><div class="wrap">${shead({ k: 'The menu', t: 'Shop before you go.' })}${catStrip()}</div></section>
+<section class="sec"><div class="wrap">${shead({ k: 'Nearby', t: 'Other areas we serve.' })}<ul class="arealinks arealinks--row">${AREAS.filter((x) => x.slug !== a.slug).map((x) => `<li><a href="${L(`areas/${x.slug}/`)}">${x.name}${ic('right')}</a></li>`).join('')}</ul></div></section>`;
+    simplePage(`areas/${a.slug}/`, { k: `Areas · ${a.name}`, h1: a.home ? 'Your Throgs Neck dispensary' : `Dispensary near ${a.name}`, line: `${F.addr} · open 7 days, 10 AM to 11 PM.`, img: a.drive ? 'wetcourt' : 'dribble', trail: [['Areas', 'areas/'], [a.name]], main, title: `Cannabis Dispensary Near ${a.name} | Victory Dispensary Bronx`, desc: `Victory Dispensary, 3655 E Tremont Ave, Bronx: a licensed adult-use dispensary for ${a.name}. Open 7 days, 10 AM to 11 PM. Directions and menu.`, jsonld: STORE_LD() });
+  }
+}
+
+function sitemapPage() {
+  R = '../';
+  const grp = (t, links) => `<div class="smap__grp"><h2 class="sgrp__h">${t}</h2><ul>${links.map(([h, l]) => `<li><a href="${L(h)}">${esc(l)}</a></li>`).join('')}</ul></div>`;
+  const main = shopHead({ k: 'Site map', h1: 'Site map', lede: 'Every page on this preview.', trail: [['Site map']] }) + `<section class="sec sec--tight"><div class="wrap smap">
+${grp('Victory', [['', 'Home'], ['about-us/', 'About us'], ['daily-deals/', 'Our deals'], ['rewards/', 'Rewards'], ['events/', 'Events'], ['visit/', 'Visit'], ['pickup-delivery/', 'Pickup and delivery'], ['community/', 'Community'], ['partner-with-us/', 'Partner with us'], ['contact/', 'Contact'], ['privacy-policy/', 'Privacy policy'], ['terms-of-service/', 'Terms of service']])}
+${grp('Learn', [...NAV_LEARN.map(([h, t]) => [h, t]), ...ARTICLES.map(([h, f]) => [h, body(f).h1])])}
+${grp('Shop', [['shop/', 'Shop all'], ...CATS.map((c) => [`shop/${c.slug}/`, c.label]), ...TYPES.filter((t) => t.slug !== 'cbd').map((t) => [`shop/${t.slug}/`, typeLabel(t.slug)]), ['brands/', 'Brands A to Z']])}
+${grp('Areas', [['areas/', 'All areas'], ...AREAS.map((a) => [`areas/${a.slug}/`, a.name])])}
+${grp('Brands', BRANDS.filter((b) => b.slug !== 'other').map((b) => [`brands/${b.slug}/`, b.name]))}
+${CATS.map((c) => grp(`Products · ${c.label}`, productsIn(c).map((p) => [`shop/product/${p.slug}/`, p.name]))).join('')}
+</div></section>`;
+  write('sitemap/', layout({ route: 'sitemap/', title: 'Site Map | Victory Dispensary', desc: 'Every page on the Victory Dispensary site preview.', main, cls: 'pg-list' }));
+}
+
+function notFound() {
+  R = PAGES_BASE;
+  const main = `<section class="phero lit phero--404"><div class="phero__bg">${photo('court', { alt: '', eager: true })}</div><div class="phero__shade" aria-hidden="true"></div>
+<div class="wrap phero__in">${kick('404 · Out of bounds')}<h1 class="phero__h1">That play went out of bounds.</h1><p class="phero__line">The page you’re looking for isn’t here. Try the menu, today’s deals or directions to the store.</p>
+<div class="ctas">${btn(L('shop/'), 'Shop the menu')}${btn(L('daily-deals/'), 'Our deals', { v: 'ghost' })}${btn(L('visit/'), 'Visit', { v: 'ghost' })}</div></div></section>`;
+  fs.writeFileSync(DIST + '404.html', layout({ route: '404', title: 'Page Not Found | Victory Dispensary', desc: 'This page is out of bounds.', main, cls: 'pg-404' }));
+}
+
+// ---------------------------------------------------------------- assets + run
+function copy(from, to) { fs.mkdirSync(to.slice(0, to.lastIndexOf('/')), { recursive: true }); fs.copyFileSync(from, to); }
+function assets() {
+  copy(SRC + 'styles/site.css', DIST + 'assets/css/site.css');
+  copy(SRC + 'js/site.js', DIST + 'assets/js/site.js');
+  for (const f of ['roboto-flex.woff2', 'roboto-slab.woff2']) copy(SRC + 'assets/fonts/' + f, DIST + 'assets/fonts/' + f);
+  for (const f of fs.readdirSync(SRC + 'assets/img')) if (/^(g-.*\.webp|c-.*|logo\.png|hero-poster\.jpg)$/.test(f)) copy(SRC + 'assets/img/' + f, DIST + 'assets/img/' + f);
+  for (const f of new Set(PRODUCTS.map((p) => p.img))) copy(SRC + 'assets/prod/' + f, DIST + 'assets/prod/' + f);
+  for (const f of ['hero.mp4', 'hero-m.mp4']) copy(SRC + 'assets/video/' + f, DIST + 'assets/video/' + f);
+  fs.writeFileSync(DIST + 'robots.txt', 'User-agent: *\nDisallow: /\n');
+  fs.writeFileSync(DIST + '.nojekyll', '');
+}
+
+fs.rmSync(DIST, { recursive: true, force: true });
+fs.mkdirSync(DIST, { recursive: true });
+assets();
+home();
+aboutPage(); dealsPage(); eventsPage(); educationPage(); articlePages(); legalPages();
+shopHub(); categoryPages(); productPages(); brandPages();
+strainGuide(); productGuide(); rulesPage(); firstVisit(); faqPage();
+visitPage(); pickupPage(); rewardsPage(); communityPage(); partnerPage(); contactPage(); areaPages();
+sitemapPage(); notFound();
+// an earlier preview used /loyalty/; forward it to /rewards/ (not listed in the sitemap)
+fs.mkdirSync(DIST + 'loyalty', { recursive: true });
+fs.writeFileSync(DIST + 'loyalty/index.html', '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Rewards | Victory Dispensary</title><meta http-equiv="refresh" content="0; url=../rewards/"><link rel="canonical" href="../rewards/"></head><body><p><a href="../rewards/">Victory Rewards has moved here.</a></p></body></html>');
+console.log(`built ${ROUTES.length} pages + 404 -> dist/`);

@@ -1,20 +1,52 @@
 # Victory Dispensary: website redesign preview
 
-A redesign concept for **victorydispensaryny.com** (Victory Dispensary, 3655 E Tremont Ave, Throgs Neck, Bronx, NY 10465, license OCM-CAURD-25-000324).
-This is a **preview**, not the live site. Every page is `noindex`.
+A redesign concept for **victorydispensaryny.com** (Victory Dispensary LLC, 3655 E Tremont Ave, Throgs Neck, Bronx, NY 10465, CAURD licence OCM-CAURD-25-000324).
+This is a **preview**, not the live site. Every page is `noindex` and `robots.txt` disallows crawling.
+
+## The concept: Under the Lights
+Bronx championship culture meets a premium after-hours lounge. The site reads like a night game: a dark pitch with turf stripes, gold floodlight beams, a stadium-program grid with jersey numerals ("SEC 02 · THE MENU"), a live scoreboard in the hero, a ribbon ticker, a category podium, trading-card product cards, and full-bleed team-banner bands (gold for deals, green for rewards) with a stepped bleacher edge. The V from Victory's logo is the brand device: hero outline, team-card watermark, potency meter, bullet marks and seal.
 
 ## What the reforge changed
-- **Platform:** WordPress/Elementor removed. Static HTML, one CSS file and one JS file with zero dependencies.
-- **Identity:** Victory's own brand. Their logo is in the header, age gate, pickup bar and favicon. Colors follow the roles their live site gives them: lime-green announcement bar, green primary buttons and accents (#1CA022 / #7DC31B, the logo's leaf greens), orange header "Order pickup" button (#F96D1C), yellow highlights (#FFCC00, gold gradient #F7D23E to #D4A41C) on black and charcoal, and their green-to-brown gradient (#1CA022 to #875921) for the deals band. Fonts are Big Shoulders Display, Graduate (varsity numerals) and Manrope. A small V chevron is used only as an accent.
-- **Hero video:** their existing hero video (Victory-video.mp4) is back, re-encoded from 32.7 MB to 10.2 MB (desktop) and 4.4 MB (mobile). It has a pause control, does not autoplay when reduced motion or data saver is on, and pauses when scrolled off screen. NOTE: it contains broadcast NBA/MLB footage; confirm licensing before using it on the live site.
-- **Imagery:** 8 licensed Freepik stock photos, each color-graded in Magnific to one cinematic look (warm, high-contrast stadium light, inky shadows, golden highlights, grain). The site's own logo, category and product photos are kept.
-- **Shop wiring:** every category and product button opens a real page on the live Leafly menu (`shop.victorydispensaryny.com`): 10 category menus listing only the products live on the shop right now (scraped from its rendered collections, with each product's own photo and current price), with size variants grouped. Search, brand filter and sort all run on the page. "Topicals", which the old site linked to an empty collection, now lists the actual topical products.
-- **Kept URLs:** `/`, `/about-us/`, `/daily-deals/`, `/events/`, `/education/`, `/cbd-for-stress/`, `/terpene-profile/`, `/understanding-cannabinoids/`, `/privacy-policy/`, `/terms-of-service/`. All source copy is carried over word for word (one source defect was removed: leaked `:chatgpt-content-reference{}` tokens).
-- **New pages:** `/shop/` + 10 category menus, `/visit/`, `/pickup-delivery/`, `/loyalty/` (Victory League, using the rewards terms already published on the deals page), `/faq/`, `/ny-cannabis-rules/`, `/strain-guide/`, `/product-guide/`, `/brands/` (69 brands from the shop).
-- **UX:** age gate with splash, live open/closed status (America/New_York), sticky glass pickup bar (store, status, Shop / Call / Directions, dismissible), mega-menu, mobile drawer, centered mobile layout with full-width, stacked CTAs, and `prefers-reduced-motion` support.
+- **Platform:** WordPress/Elementor removed. Static HTML, one CSS file and one JS file with zero dependencies (`assets/css/site.css`, `assets/js/site.js`).
+- **Logo:** Victory's own logo file, unaltered, in the header, age gate, drawer and footer.
+- **Palette (measured):** sampled from the logo (greens #49B72F, #56B032, deep #1F8C29, lime #9DC236, gold #FDD420, orange #FB830F) and the live Elementor kit (#1CA022, #FFCC00, #875921, #3F3B3C, #222222). Roles: primary green #1CA022 (lit #3FCB4A), secondary gold #FFCC00, dark base #050E08, light #FCFAF6. Orange #FB830F is the single extra accent, used only for deals.
+- **Type:** the Elementor kit uses Roboto and Roboto Slab, so the site keeps that family. Roboto Flex at its condensed widths and heaviest weights gives the athletic display face, and Roboto Slab carries the jersey numerals and labels. Both are self-hosted.
+- **Hero video:** Victory's existing hero video, re-encoded to 10.2 MB (desktop) and 4.4 MB (mobile). It has a pause control, does not play under reduced motion or Data Saver, and pauses off screen.
+- **Imagery:** 7 Freepik stock photos (night courts, floodlights, friends out at night) color-graded in Magnific to one look: warm, high contrast, deep shadows, glowing highlights, light grain. One image, the empty rain-soaked court, is AI-generated; it is labelled in its alt text, a `data-ai` attribute and the footer. The logo, category medallions and every product photo are Victory's own.
+- **Shopping flow:** every category and "shop now" button opens a page on this site that lists real products. There are 10 category menus, indica/sativa/hybrid menus, 71 brand pages and 280 product pages, each with its photo, price, size and potency as listed on Victory's live menu. The type chips, brand filter, search and sort all run on the page and keep their state in the URL. "Add" and "Add to cart on the live menu" open that exact product on `shop.victorydispensaryny.com`, where the cart and checkout live. Topicals, which the live site linked to an empty collection, now lists the topical products the menu actually carries.
+- **Copy:** all source copy is carried over word for word. The live pages end in widgets (category list, product cards with old prices, rewards box) that were part of the captured text. Those are rebuilt as real modules, and the home page's "why choose Victory" block has its own section. Em dashes in captured copy (including one in the footer health warning) became spaced en dashes. Only the punctuation changed.
+- **Kept URLs:** `/`, `/about-us/`, `/daily-deals/`, `/events/`, `/education/`, `/cbd-for-stress/`, `/terpene-profile/`, `/understanding-cannabinoids/`, `/privacy-policy/`, `/terms-of-service/`.
+- **Sticky pickup bar:** appears after the hero, showing the store, live open/closed status, Shop now, Call and Directions. It hides over the footer, while typing, and while the menu or age gate is open. The visitor can dismiss it for the session.
+- **UX and motion:** a 21+ splash gate with a drawn logo ring, live open/closed status in New York time, mega menus, a mobile drawer, scroll reveals, a pointer spotlight and card tilt, scoreboard count-ups, parallax depth and marquee rails. Moving items pause on hover and focus, and everything settles under `prefers-reduced-motion`. On phones text is centred, every CTA is full width, and two or more CTAs stack.
+
+## Information architecture
+The new structure follows patterns common to leading cannabis retail and lifestyle sites: a shop-first nav with a category mega menu, type and brand entry points, a learn hub, a store hub, rewards and neighbourhood pages. Each new page is Victory-specific and built from Victory's own facts.
+
+| Area | Pages |
+|---|---|
+| Shop | `/shop/`, `/shop/<category>/` (10), `/shop/indica/`, `/shop/sativa/`, `/shop/hybrid/`, `/shop/product/<slug>/` (280), `/brands/` and `/brands/<brand>/` (71) |
+| Deals and rewards | `/daily-deals/` (kept), `/rewards/` (the points terms Victory publishes on its deals page, plus a points calculator) |
+| Learn | `/education/` (kept) and its three articles (kept), `/strain-guide/`, `/product-guide/`, `/ny-cannabis-rules/`, `/first-visit/`, `/faq/` (36 answers collected from Victory's own FAQ sections) |
+| Visit | `/visit/`, `/pickup-delivery/`, `/areas/` with Throgs Neck, Castle Hill, Parkchester, Soundview, Pelham Parkway, City Island and Westchester |
+| Victory | `/about-us/` (kept), `/events/` (kept), `/community/`, `/partner-with-us/`, `/contact/`, `/sitemap/` |
+
+`/loyalty/`, from an earlier preview, now forwards to `/rewards/`.
 
 ## Not invented
-Prices appear only where the live site showed them. No deal amounts, event dates, reviews or delivery service are claimed. The events calendar shows the month with no fabricated events.
+- No deal amounts, event dates, reviews, ratings, awards, staff names or delivery service are claimed.
+- The live site does not list a delivery service, so `/pickup-delivery/` says so.
+- The live events calendar has no events, so the calendar shows the month with an honest empty state.
+- Quotes on the rules, first-visit and pickup pages were checked word for word against Victory's own pages.
+- The map is Google's own embed.
+
+## Flags for the client
+- **Hero video licensing:** the video contains broadcast sports footage. Confirm the rights before using it on the live site.
+- **Menu data:** prices, potency and stock are as listed on the live menu on December 15, 2026. The live menu stays the source of truth, and every product page says so.
+- **Name change:** the rewards program is called "Rewards". An earlier preview used an invented name ("Victory League"), which was dropped.
+- **Missing source page:** `/terms-conditions/` could not be captured from the live site, so it was not rebuilt. `/terms-of-service/` was.
+
+## Not built
+These need content only Victory holds: careers, press, customer reviews, an accessibility statement and delivery ordering.
 
 ## Build
-`node src/build.mjs` writes `dist/`.
+`node src/build.mjs` writes `dist/` (397 pages including 404). `node tools/check-dist.mjs` checks every internal link, image, srcset and #fragment. The build source is in `_source/`.

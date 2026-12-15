@@ -4,8 +4,9 @@
 import fs from 'fs';
 const RAW = new URL('../../audit/raw/', import.meta.url).pathname;
 
-const ENT = { '&amp;': '&', '&#8217;': '’', '&rsquo;': '’', '&#8216;': '‘', '&#8220;': '“', '&#8221;': '”', '&#8211;': '–', '&#8212;': ' - ', '&nbsp;': ' ', '&#039;': '’', '&#39;': '’', '&quot;': '"' };
-const decode = (s) => s.replace(/&(amp|#8217|rsquo|#8216|#8220|#8221|#8211|#8212|nbsp|#039|#39|quot);/g, (m) => ENT[m] ?? m);
+const ENT = { '&amp;': '&', '&#8217;': '’', '&rsquo;': '’', '&#8216;': '‘', '&#8220;': '“', '&#8221;': '”', '&#8211;': '–', '&#8212;': ' \u2014 ', '&nbsp;': ' ', '&#039;': '’', '&#39;': '’', '&quot;': '"' };
+// em dashes (entity or literal) become a spaced en dash: same words, house punctuation
+const decode = (s) => s.replace(/&(amp|#8217|rsquo|#8216|#8220|#8221|#8211|#8212|nbsp|#039|#39|quot);/g, (m) => ENT[m] ?? m).replace(/\s*\u2014\s*/g, ' \u2013 ');
 
 const ROUTE = { '/': '', '/about-us/': 'about-us/', '/daily-deals/': 'daily-deals/', '/education/': 'education/', '/events/': 'events/', '/privacy-policy/': 'privacy-policy/', '/terms-of-service/': 'terms-of-service/', '/cbd-for-stress/': 'cbd-for-stress/', '/terpene-profile/': 'terpene-profile/', '/understanding-cannabinoids/': 'understanding-cannabinoids/' };
 
